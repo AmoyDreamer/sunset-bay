@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { checkIndexEntry, checkLock, checkMedia } from '../../tools/checks/check-source.ts';
@@ -105,4 +106,21 @@ test('notice checks cover full license text, the reviewed media and the exact di
     assert.ok(browser.includes(name));
   checkMedia();
   assert.throws(() => checkMedia(() => Buffer.from('unreviewed image')));
+});
+
+test('embedded licenses match independently reviewed originals and reach the correct distributions', () => {
+  const { browser, lan, all } = notices();
+  assert.ok(read('node_modules/three/src/extras/lib/earcut.js').includes('mapbox/earcut/tree/v3.0.2'));
+  for (const [name, expected] of [
+    ['earcut', 'efde38c4dce02982d5675a59eeebc3045d611b215ad5f7d50b30e3bcda9d227f'],
+    ['async-limiter', '3dbf4fc5933d7a1b573aad96ad3152b48067e636f94ce7afacfbcbf8159141df'],
+  ] as const) {
+    const text = read('licenses/' + name + '.txt').trimEnd();
+    assert.equal(createHash('sha256').update(text).digest('hex'), expected);
+    assert.ok(all.includes(text), 'Missing embedded license for ' + name);
+    assert.equal(browser.includes(text), name === 'earcut');
+    assert.equal(lan.includes(text), name === 'async-limiter');
+    for (const edited of [text.replace(/^Copyright.*$/m, ''), text.slice(0, -20)])
+      assert.throws(() => checkNotice(all.replace(text, edited), all), /License text mismatch/);
+  }
 });

@@ -7,9 +7,9 @@ When GitHub Actions is enabled, the [workflow](../../.github/workflows/ci.yml) v
 ## Permissions and costs
 
 - Normal pushes, PRs and manual verification use standard Linux runners, read-only repository access and temporary test data. Verification has a 20-minute limit. Regular builds package and test on the runner without uploading screenshots, log files or game packages as artifacts. The service may retain job logs.
-- The release job has a 5-minute limit. Only pushing a new annotated tag for a stable version can publish a release. The tag must match the package version and point to a commit reachable from main. A manual run only verifies the build. Before publication, use the protections available on your account to restrict branch updates, tag creation and releases. The name inside the tag object must match the pushed tag. Point the tag directly at the commit.
-- During private preparation the [Dependabot configuration](../../.github/dependabot.yml) caps ordinary version-update PRs at 0 to avoid automatic builds. Security updates are separate. Verification still runs npm audits. Once collaboration opens, restore routine updates according to your allowance, for example one PR per ecosystem.
-- Private workflows use account allowances. Check remaining compute, storage and billing limits before enabling automation or rerunning jobs. Configure account spending limits separately from timeouts and short retention.
+- The release job has a 5-minute limit. Only pushing a new annotated tag for a stable version can publish a release. The tag must match the package version and point to the exact reviewed tip of remote `main`. A manual run only verifies the build. Before publication, use the protections available on your account to restrict branch updates, tag creation and releases. The name inside the tag object must match the pushed tag. Point the tag directly at the commit.
+- During private preparation the [Dependabot configuration](../../.github/dependabot.yml) caps ordinary version-update PRs at 0 to avoid automatic builds. Security updates are separate. Verification still runs npm audits. Opening collaboration leaves both settings unchanged. Obtain separate approval before enabling automatic PRs.
+- Private workflows use account allowances. For any repository, confirm authorization and check remaining compute, storage and billing limits before enabling automation or rerunning jobs. If you cannot confirm zero extra cost, keep verification local. Configure account spending limits separately from timeouts and short retention.
 
 ## Naming and history
 
@@ -56,6 +56,8 @@ Put all four files together and run `sha256sum --check SHA256SUMS` or on macOS `
 To check reproducibility, rebuild the same commit in a separate directory using the same operating system, Node.js, dependencies and ZIP tools. Compare the two `SHA256SUMS` files. The packager uses a fixed UTC timestamp and file permissions for ZIP entries. Only `Start-LAN.command` needs the executable bit. The timestamp inside the ZIP does not indicate the release date. Use the manifest published with the particular release to verify downloads.
 
 ## Emergency release
+
+Local export and recovery drills work in either visibility mode. **Live emergency publication requires a private origin.** For a public origin, retain the local candidate until the [tag workflow](#from-commit-to-release) is authorized and available. Keep all required checks in place.
 
 Use a trusted clean checkout of the intended commit, Node.js 26 and the [local Docker environment](DEVELOPMENT.md#run-ci-locally-with-docker). Keep existing branch and tag protections. The following commands need no GitHub credentials. Package installation and auditing still require internet access. After export, set `RECEIPT` to the digest printed by the successful run and keep that value separately.
 
@@ -105,19 +107,24 @@ If a response is lost, inspect the [release and drafts](https://docs.github.com/
 Review source, archives, assets and licenses in the [pre-publication review](OPEN_SOURCE.md). The Worker package built from this branch includes [standalone self-test instructions](WORKER.md), a check script and an in-memory database adapter. The packager compares every ZIP entry with its source file and runs the self-tests in separate temporary directories. Published attachments stay unchanged.
 
 1. For the first open-source release, keep the prepared `1.0.0` in the package and lockfile. For later releases, run `npm version patch --no-git-tag-version` or choose the appropriate increment. Before the final verification, update both READMEs, mark the [changelog](../../CHANGELOG.md) entry with the release date and check version numbers and download filenames in both languages. Follow the [translation workflow](../../CONTRIBUTING.md#maintain-bilingual-documentation) to refresh review records before running CI.
-2. Merge verified changes and run `git pull --ff-only` on clean main. Match `git log -1` to the commit verified by Actions or the local release receipt for your chosen route. Tags must exactly match the package version in `vMAJOR.MINOR.PATCH` format.
-3. Read the release version from `package.json`. Use this number for tags and archives. Check tagger identity and check the remote with `git ls-remote --tags origin` to confirm the tag is unused. Push an annotated tag only when authorized to release.
+2. Follow the [protected branch workflow](DEVELOPMENT.md#public-maintenance) once public. Merge verified changes and run `git pull --ff-only` on clean main. Match `git log -1` to the commit verified by Actions or the local release receipt for your chosen route. Tags must exactly match the package version in `vMAJOR.MINOR.PATCH` format.
+3. Read the release version from `package.json`. Use this number for tags and archives. Check tagger identity and check the remote with `git ls-remote --tags origin` to confirm the tag is unused. Push a new annotated tag only after separate release authorization. Recheck remote `main` and audit the tag before pushing. Keep the tip stable through publication. If it moves, stop and review again. Never move an existing tag.
 
 ```sh
+set -eu
 npm run check:identity
+git fetch --no-tags origin refs/heads/main
+test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
 tag=$(node -p '"v" + require("./package.json").version')
-git tag -a "$tag" -m "$tag" && git push origin "refs/tags/$tag"
+git tag -a "$tag" -m "$tag"
+npm run check:history -- --all-refs
+git push --no-follow-tags origin "refs/tags/$tag"
 ```
 
-4. `verify` repeats all checks with read-only permissions. Main, PR and tag builds run six-player impaired-network tests, check host migration and co-op endings, verify bilingual LAN rooms and test stutter recovery and departures with the bundled Worker and an in-memory database. Only new tag pushes pass four verified files to the release job. Intermediate artifacts last 1 day. Release attachments are independent of this limit. `release` downloads only that build’s artifacts. It compares the manifest hash sent separately by verification, then checks three fixed filenames. It rereads the remote tag object and stops if moved, deleted or invalid. On success a temporary repository token creates the release. This job can write repository contents and runs no project scripts. No personal token is needed.
+4. `verify` repeats all checks with read-only permissions. Main, PR and tag builds run six-player impaired-network tests, check host migration and co-op endings, verify bilingual LAN rooms and test stutter recovery and departures with the bundled Worker and an in-memory database. Only new tag pushes pass four verified files to the release job. Intermediate artifacts last 1 day. Release attachments are independent of this limit. `release` downloads only that build’s artifacts. It compares the manifest hash sent separately by verification, then checks three fixed filenames. It rereads the remote tag object and checks the current tip of `main`. A missing or changed ref stops publication. On success a temporary repository token creates the release. This job can write repository contents and runs no project scripts. No personal token is needed.
 5. Confirm all four files under Releases, download, verify and open the game offline. After temporary network errors check for an existing release or draft before rerunning. Fix shipped code with a new patch and tag while preserving old tags.
 
-With Bash, cmp and sha256sum, `npm test -- tests/integration/release-workflow.test.ts` rehearses publication with sample attachments and local stand-ins for remote commands without contacting GitHub. It tests tag changes, corrupted files and simultaneous manifest replacement. Verify actual permissions and downloads separately during release.
+With Bash, cmp and sha256sum, `npm test -- tests/integration/release-workflow.test.ts` rehearses publication with sample attachments and local stand-ins for remote commands without contacting GitHub. It tests changes to `main` and the tag, corrupted files and simultaneous manifest replacement. Verify actual permissions and downloads separately during release.
 
 ## Online service and rollback
 

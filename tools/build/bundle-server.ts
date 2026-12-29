@@ -1,10 +1,12 @@
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 import { isBuiltin } from 'node:module';
+import { notices } from '../checks/notices.ts';
 
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 const license = await readFile(new URL('../../LICENSE', import.meta.url), 'utf8');
-const wsLicense = await readFile(new URL('../../node_modules/ws/LICENSE', import.meta.url), 'utf8');
+const { lan } = notices();
+if (lan.includes('*/')) throw new Error('Invalid room server license text');
 const result = await build({
   entryPoints: ['apps/lan/server.ts'],
   bundle: true,
@@ -18,8 +20,7 @@ const result = await build({
   banner: {
     js: `/* Sunset Bay room server ${version}
 ${license.trimEnd()}
-   ws · MIT License
-${wsLicense.trimEnd()}
+${lan}
 */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);`,

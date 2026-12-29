@@ -13,7 +13,11 @@ export function notices() {
       throw new Error('Installed package differs from lockfile. Run npm ci --ignore-scripts.');
     return name + ' ' + version + '\n' + read(path + '/LICENSE');
   }
-  const client = [notice('three'), notice('@fontsource/barlow-condensed')];
+  // These implementations ship inside dependencies, outside the npm dependency graph.
+  const earcut = 'Mapbox Earcut 3.0.2 (Three.js)\n' + read('licenses/earcut.txt');
+  const limiter = 'async-limiter (adapted by ws)\n' + read('licenses/async-limiter.txt');
+  const client = [notice('three'), earcut, notice('@fontsource/barlow-condensed')];
+  const lan = [notice('ws'), limiter].join('\n\n');
   const credits = read('assets/CREDITS.md');
   // Include the shared attribution above the Markdown separator in both locales.
   const [header = '', notes] = credits.split('\n---\n');
@@ -24,7 +28,7 @@ export function notices() {
   if (!notes || !attribution.includes('CC0 1.0')) throw new Error('Missing texture attribution');
   const browser = [read('LICENSE'), ...client, attribution.trim()].join('\n\n') + '\n';
   if (/<\/script/i.test(browser)) throw new Error('Invalid inline license text');
-  return { browser, all: [...client, notice('ws'), credits, chinese].join('\n\n') + '\n' };
+  return { browser, lan, all: [...client, lan, credits, chinese].join('\n\n') + '\n' };
 }
 
 export function checkNotice(actual: string, expected: string) {

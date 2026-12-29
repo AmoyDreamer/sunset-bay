@@ -34,7 +34,7 @@ npm run test:room -- --worker
 
 ## 接入自己的站点
 
-从当前主分支打包的 Worker ZIP 随附[部署说明和自检](WORKER.md)。在空目录解压，执行 `node scripts/check-worker.mjs` 即可在没有原仓库、依赖目录和云账号时验证联机。
+从当前主分支打包的 Worker ZIP 随附[部署说明和自检](WORKER.md)。在空目录解压，执行 `node scripts/check-worker.mjs` 即可在没有原仓库、依赖目录和云账号时验证联机。确认退出码为 `0`，并看到以 `✓ Packaged Worker` 开头的成功提示，再继续部署。
 
 使用支持 ES 模块 Worker 与 D1 数据库绑定的环境。已有 Worker 发行包时，可从包内取得入口和迁移文件。先核对服务额度、请求限制和数据备份，在独立测试环境操作。
 

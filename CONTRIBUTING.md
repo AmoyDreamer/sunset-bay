@@ -6,7 +6,7 @@ Start with [local development](docs/en/DEVELOPMENT.md). [Architecture](docs/en/A
 
 ## Report a problem
 
-Report security issues [privately](SECURITY.md). Before including third-party code, artwork or screenshots, check the [licensing and distribution guidelines](docs/en/OPEN_SOURCE.md) and confirm you have permission to contribute them.
+Report security issues [privately](SECURITY.md). By submitting original work, you agree to license it under the [project MIT license](LICENSE). Identify third-party material separately and preserve its license and attribution. Before including third-party code, artwork or screenshots, check the [licensing and distribution guidelines](docs/en/OPEN_SOURCE.md) and confirm you have permission to contribute them.
 
 Describe the shortest way to reproduce the issue, what you expected and what happened. Include the game version, OS, browser version, input device and mode of play (offline file, Same browser, LAN or online room).
 
@@ -46,7 +46,9 @@ Use Node.js 26 at the repository root. Run `npm run check:source` and install de
 
 ## Verify and review changes
 
-For maintainer branches, follow [local review and merge](docs/en/DEVELOPMENT.md#review-and-merge-without-a-pull-request). Start with `npm run review:prepare`, inspect the commits, then choose `npm run merge:local` for a local fast-forward or, with explicit push authorization, `npm run merge:doctor` and `npm run merge:safe` for a private GitHub origin. Leave existing pull requests intact. Do not open a new one for this path.
+For a public repository, follow the [protected branch workflow](docs/en/DEVELOPMENT.md#public-maintenance). Check email privacy before opening a pull request, preserve attribution and wait for required reviews and checks.
+
+During private preparation, maintainers follow [local review and merge](docs/en/DEVELOPMENT.md#review-and-merge-without-a-pull-request). Start with `npm run review:prepare`, inspect the commits, then choose `npm run merge:local` for a local fast-forward or, with explicit push authorization, `npm run merge:doctor` and `npm run merge:safe` for a private GitHub origin. Leave existing pull requests intact. Do not open a new one for this path.
 
 Run `npm run verify` for static checks, Vitest on Node and workerd, all three build outputs and smoke tests. Add checks appropriate to your changes.
 

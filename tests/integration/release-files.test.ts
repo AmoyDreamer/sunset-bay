@@ -1,5 +1,6 @@
 import type { TestContext } from 'vitest';
 import { test } from 'vitest';
+import { buildSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -14,7 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { rebuildAndCompare, writeArchive } from '../../tools/release/release-files.ts';
+import { rebuildAndCompare, runArchiveCheck, writeArchive } from '../../tools/release/release-files.ts';
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'bay-inputs-'));
@@ -23,6 +24,40 @@ function fixture(t: TestContext) {
   mkdirSync(stage);
   return { root, stage };
 }
+
+test('the Worker CLI detects absent migrations even without import.meta.main on early Node 24', (t) => {
+  const { root } = fixture(t);
+  const script = join(root, 'tools/release/check-worker.mjs');
+  buildSync({
+    entryPoints: ['tools/release/check-worker.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    define: { 'import.meta.main': 'undefined' },
+    outfile: script,
+  });
+  // The self-test loads the Worker before it opens the database.
+  mkdirSync(join(root, 'dist/server'), { recursive: true });
+  writeFileSync(join(root, 'dist/server/index.js'), 'export default {}');
+  const result = spawnSync(process.execPath, [script], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /ENOENT.*drizzle/);
+});
+
+test('a packaged self-test must exit cleanly and print its own completion marker', (t) => {
+  const { root } = fixture(t);
+  mkdirSync(join(root, 'scripts'));
+  const worker = 'scripts/check-worker.mjs';
+  const run = () => runArchiveCheck(root, worker);
+  const success =
+    "console.log('✓ Packaged Worker, local SQLite migrations, same origin, five-gate relay and exits')";
+  for (const source of ['', "console.log('✓ Packaged Worker')", success + '; process.exitCode = 1']) {
+    writeFileSync(join(root, worker), source);
+    assert.throws(run, /check-worker\.mjs/);
+  }
+  writeFileSync(join(root, worker), success);
+  run();
+});
 
 test('packaging rejects drift in each verified output without overwriting it', (t) => {
   const { root, stage } = fixture(t);

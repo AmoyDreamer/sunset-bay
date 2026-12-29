@@ -176,7 +176,7 @@ test('release checks reject nested tags and tags filed under a different name', 
     assert.throws(() => checkTag(cwd, 'v' + version, version), /tag metadata/);
 });
 
-test('only matching annotated stable tags reachable from main are releasable', (t) => {
+test('only matching annotated stable tags on the current main tip are releasable', (t) => {
   const { git, cwd } = sandbox(t);
   git('tag', '-a', 'v1.0.0', '-m', 'v1.0.0');
   checkTag(cwd, 'v1.0.0', '1.0.0');
@@ -187,6 +187,9 @@ test('only matching annotated stable tags reachable from main are releasable', (
   git('commit', '--allow-empty', '-m', 'outside main');
   git('tag', '-a', 'v1.0.2', '-m', 'v1.0.2');
   assert.throws(() => checkTag(cwd, 'v1.0.2', '1.0.2'));
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('checkout', '--detach', '-q', 'v1.0.0');
+  assert.throws(() => checkTag(cwd, 'v1.0.0', '1.0.0'), /main/);
 });
 
 test('a clean HEAD cannot hide a side branch, mixed push or annotated tag with private attribution', (t) => {

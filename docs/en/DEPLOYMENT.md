@@ -34,7 +34,7 @@ npm run test:room -- --worker
 
 ## Connect your own site
 
-Worker ZIPs built from the current main branch include [deployment instructions and a self-test](WORKER.md). Extract into an empty folder and run `node scripts/check-worker.mjs` to verify multiplayer without a checkout, dependency directory or cloud account.
+Worker ZIPs built from the current main branch include [deployment instructions and a self-test](WORKER.md). Extract into an empty folder and run `node scripts/check-worker.mjs` to verify multiplayer without a checkout, dependency directory or cloud account. Before continuing, confirm exit code `0` and a line starting with `✓ Packaged Worker`.
 
 Use a platform supporting ES module Workers and D1 bindings. Worker release packages include the entry point and migrations. Check quotas, request limits and backups first and use an isolated test environment.
 

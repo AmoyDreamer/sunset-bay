@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, writeFileSync, mkdirSync, readFileSync, utimesSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -7,6 +7,28 @@ const builds = new Map([
   ['RoomServer.mjs', 'tools/build/bundle-server.ts'],
   ['dist/server/index.js', 'tools/build/build-cloud.ts'],
 ]);
+
+const completion = {
+  'scripts/check-lan.mjs': '✓ Packaged LAN server, HTTP game and two WebSocket story clients',
+  'scripts/check-worker.mjs':
+    '✓ Packaged Worker, local SQLite migrations, same origin, five-gate relay and exits',
+};
+
+export function runArchiveCheck(cwd: string, script: keyof typeof completion, html?: Buffer) {
+  const args = ['--no-global-search-paths', script];
+  if (html !== undefined) args.push('--compare-html');
+  const result = spawnSync(process.execPath, args, {
+    cwd,
+    input: html,
+    encoding: 'utf8',
+    timeout: 15000,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0 || result.stdout.trim() !== completion[script])
+    throw new Error(script + ' did not complete successfully');
+  return completion[script];
+}
 
 // Rebuild separately so the files tested by the caller are never overwritten.
 // The Worker embeds the root page, so verify the page before building it.

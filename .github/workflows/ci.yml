@@ -24,6 +24,7 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
     outputs:
       distribution: ${{ steps.bundle.outputs.artifact-id }}
+      commit: ${{ steps.pack.outputs.commit }}
       tag_object: ${{ steps.pack.outputs.tag_object }}
       manifest: ${{ steps.pack.outputs.manifest }}
     steps:
@@ -78,6 +79,7 @@ jobs:
           "$RUNNER_TEMP/bay-scan/gitleaks" dir artifacts/release --max-archive-depth 3 --ignore-gitleaks-allow --redact=100 --no-banner
           node -p "'version=' + require('./package.json').version" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "commit=$(git rev-parse --verify HEAD)" >> "$GITHUB_OUTPUT"
             tag_object=$(git rev-parse --verify "$GITHUB_REF^{tag}")
             manifest=$(sha256sum artifacts/release/SHA256SUMS | cut -d' ' -f1)
             echo "tag_object=$tag_object" >> "$GITHUB_OUTPUT"
@@ -114,17 +116,21 @@ jobs:
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFIED_COMMIT: ${{ needs.verify.outputs.commit }}
           VERIFIED_TAG: ${{ needs.verify.outputs.tag_object }}
           VERIFIED_MANIFEST: ${{ needs.verify.outputs.manifest }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           version="${GITHUB_REF_NAME#v}"
+          [[ "$VERIFIED_COMMIT" =~ ^[a-f0-9]{40}$ ]] || exit 1
           [[ "$VERIFIED_TAG" =~ ^[a-f0-9]{40}$ && "$VERIFIED_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
           printf '%s  SHA256SUMS\n' "$VERIFIED_MANIFEST" | sha256sum -c -
           # Compare the three expected local files. Never interpret paths from a supplied manifest.
           sha256sum SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip" | cmp - SHA256SUMS
-          # Reject a tag deleted or moved since the read-only verification job.
+          # Recheck both refs without checking out code in the write-enabled job.
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$main" == "$VERIFIED_COMMIT" ]] || exit 1
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.sha')
           [[ "$current" == "$VERIFIED_TAG" ]] || exit 1
           notes=$(printf '%s\n\n%s' \

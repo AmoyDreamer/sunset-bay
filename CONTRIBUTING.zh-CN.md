@@ -6,7 +6,7 @@
 
 ## 报告问题
 
-安全问题请通过[私密渠道](SECURITY.zh-CN.md)报告。提交第三方内容前请先核对[授权和分发范围](docs/zh-CN/OPEN_SOURCE.md)，确认有权贡献代码、素材和截图。
+安全问题请通过[私密渠道](SECURITY.zh-CN.md)报告。提交原创内容即表示同意按[项目 MIT 许可](LICENSE)授权。请单独列出第三方内容，并保留其许可与署名。提交第三方内容前请先核对[授权和分发范围](docs/zh-CN/OPEN_SOURCE.md)，确认有权贡献代码、素材和截图。
 
 请写出最短复现步骤、预期结果和实际结果。附上游戏版本、操作系统、浏览器版本与输入设备，并注明使用离线单人、同浏览器多窗口、局域网还是公网房间。
 
@@ -46,7 +46,9 @@
 
 ## 验证和审查改动
 
-维护者分支采用[本地审查与合并](docs/zh-CN/DEVELOPMENT.md#不创建拉取请求的本地审查与合并)。先运行 `npm run review:prepare`，逐条审查提交，再选择合并路径。仅快进本地分支时使用 `npm run merge:local`。明确获得推送授权后，可对 GitHub 私有仓库运行 `npm run merge:doctor` 和 `npm run merge:safe`。保留原有拉取请求，这条流程不新建拉取请求。
+仓库公开后请遵循[受保护分支流程](docs/zh-CN/DEVELOPMENT.md#公开后的维护)。创建拉取请求前先核对邮箱隐私，保留贡献者署名，等待必需的评审和检查通过。
+
+私有筹备期间，维护者采用[本地审查与合并](docs/zh-CN/DEVELOPMENT.md#不创建拉取请求的本地审查与合并)。先运行 `npm run review:prepare`，逐条审查提交，再选择合并路径。仅快进本地分支时使用 `npm run merge:local`。明确获得推送授权后，可对 GitHub 私有仓库运行 `npm run merge:doctor` 和 `npm run merge:safe`。保留原有拉取请求，这条流程不新建拉取请求。
 
 用 `npm run verify` 跑静态检查、Node 和 workerd 上的 Vitest 测试、三种产物构建和产物冒烟测试。按改动补充验证。
 

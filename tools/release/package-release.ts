@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   mkdirSync,
@@ -19,7 +19,7 @@ import { checkBuild, checkRelease } from '../checks/check-deployment.ts';
 import { checkNotice, notices } from '../checks/notices.ts';
 import { transformSync } from 'esbuild';
 import { checkMedia } from '../checks/check-source.ts';
-import { rebuildAndCompare, writeArchive } from './release-files.ts';
+import { rebuildAndCompare, runArchiveCheck, writeArchive } from './release-files.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // The release keeps its portable, dependency-free JS entry points even though
@@ -61,7 +61,7 @@ checkMedia();
 const { browser, all } = notices();
 checkNotice(read('THIRD_PARTY.txt').toString(), all);
 assert.ok(read(html).includes(browser), 'Rebuild the game with the current notices');
-for (const path of ['LICENSE', 'node_modules/ws/LICENSE']) {
+for (const path of ['LICENSE', 'node_modules/ws/LICENSE', 'licenses/async-limiter.txt']) {
   assert.ok(read(server).includes(read(path).toString().trim()), 'Stale room server notices');
 }
 const out = join(root, 'artifacts', 'release');
@@ -112,14 +112,21 @@ try {
     try {
       execFileSync('unzip', ['-q', join(stage, zip), '-d', standalone]);
       await checkPackagedDocs(standalone, zip === workerZip ? ['WORKER'] : ['PLAY', 'ONLINE']);
-      const args = ['--no-global-search-paths', script];
-      if (zip === workerZip) args.push('--compare-html');
-      execFileSync(process.execPath, args, {
-        cwd: standalone,
-        input: zip === workerZip ? readFileSync(join(stage, html)) : undefined,
-        stdio: ['pipe', 'inherit', 'inherit'],
-        timeout: 15000,
-      });
+      const expected = zip === workerZip ? readFileSync(join(stage, html)) : undefined;
+      console.log(runArchiveCheck(standalone, script, expected));
+      if (zip === workerZip) {
+        // Damage only the disposable extraction. An import must still succeed,
+        // but the documented command must actually try to load the migrations.
+        renameSync(join(standalone, 'drizzle'), join(standalone, 'missing'));
+        const options = { cwd: standalone, timeout: 15000, encoding: 'utf8' } as const;
+        const load = ['--input-type=module', '-e', "await import('./scripts/check-worker.mjs')"];
+        assert.ok(!execFileSync(process.execPath, load, options).trim(), 'Import ran the Worker self-test');
+        const broken = spawnSync(process.execPath, [script], options);
+        assert.ok(
+          broken.status === 1 && !broken.stdout.trim() && broken.stderr.includes('ENOENT'),
+          'Worker self-test failed to detect missing migrations',
+        );
+      }
     } finally {
       rmSync(standalone, { recursive: true, force: true });
     }

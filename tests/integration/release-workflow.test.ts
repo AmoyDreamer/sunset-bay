@@ -25,7 +25,8 @@ test('normal checks stay read-only and publishing requires a verified new tag', 
   assert.ok(release!.includes('needs: verify') && !release!.includes('actions/checkout'));
   assert.ok(
     release!.includes('needs.verify.outputs.tag_object') &&
-      release!.includes('needs.verify.outputs.manifest'),
+      release!.includes('needs.verify.outputs.manifest') &&
+      release!.includes('needs.verify.outputs.commit'),
   );
 });
 
@@ -55,8 +56,13 @@ test('publication rejects retagging, stale or replaced checksums and incomplete 
 gh() {
   case "$1" in
     api)
-      [[ "$2" == "repos/fixture/game/git/ref/tags/v1.0.0" ]] || return 1
-      echo "$CURRENT_TAG" ;;
+      case "$2" in
+        repos/fixture/game/git/ref/tags/v1.0.0) echo "$CURRENT_TAG" ;;
+        repos/fixture/game/git/ref/heads/main)
+          [[ "$CURRENT_MAIN" != "error" ]] || return 1
+          echo "$CURRENT_MAIN" ;;
+        *) return 1 ;;
+      esac ;;
     release) printf '%s\\n' "$@" > called ;;
     *) return 1 ;;
   esac
@@ -72,6 +78,8 @@ gh() {
         VERIFIED_TAG: 'a'.repeat(40),
         VERIFIED_MANIFEST: digest(sums),
         CURRENT_TAG: 'a'.repeat(40),
+        VERIFIED_COMMIT: 'c'.repeat(40),
+        CURRENT_MAIN: 'c'.repeat(40),
         ...env,
       },
     });
@@ -79,6 +87,9 @@ gh() {
     assert.equal(result.status === 0, allowed);
     assert.equal(existsSync(join(dir, 'called')), allowed);
   }
+  for (const CURRENT_MAIN of ['b'.repeat(40), '', 'error']) run(false, { CURRENT_MAIN });
+  run(false, { VERIFIED_COMMIT: '' });
+  run(false, { CURRENT_MAIN: 'invalid', VERIFIED_COMMIT: 'invalid' });
   run(false, { CURRENT_TAG: 'b'.repeat(40) });
   run(false, { CURRENT_TAG: '' });
   run(false, { VERIFIED_TAG: '' });

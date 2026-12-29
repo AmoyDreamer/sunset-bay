@@ -3,7 +3,7 @@ type Ticket = { code: string; token: string; id: string };
 // This file also runs inside the Worker ZIP, with only Node.js and the supplied migrations.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { database } from '../../tests/fixtures/room-db.ts';
 
 export async function checkWorker(html?: string) {
@@ -101,7 +101,9 @@ export async function checkWorker(html?: string) {
   return { origin, version, request };
 }
 
-if (import.meta.main) {
+// Node 24.0 and 24.1 lack import.meta.main. Resolve symlinks like the ESM loader.
+const entry = process.argv[1];
+if (entry && existsSync(entry) && realpathSync(entry) === import.meta.filename) {
   const expected = process.argv.includes('--compare-html') ? readFileSync(0, 'utf8') : undefined;
   await checkWorker(expected);
 }

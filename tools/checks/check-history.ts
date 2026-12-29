@@ -279,7 +279,8 @@ export function checkTag(cwd: string, name: string, version: string) {
     git(cwd, 'rev-parse', ref + '^{commit}') !== git(cwd, 'rev-parse', 'HEAD')
   )
     throw new Error('An annotated tag on the verified commit is required.');
-  git(cwd, 'merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main');
+  if (git(cwd, 'rev-parse', 'HEAD') !== git(cwd, 'rev-parse', 'refs/remotes/origin/main'))
+    throw new Error('The release must match the current tip of origin/main.');
   checkTagMetadata(git(cwd, 'cat-file', 'tag', ref), ref);
 }
 

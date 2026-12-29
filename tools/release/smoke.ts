@@ -26,8 +26,10 @@ async function checkOffline() {
   new Script(game[2]!, { filename: 'SunsetBay.html' });
   assert.ok(licenses[1]!.includes('third-party-licenses') && licenses[2]!.includes('@fontsource/'));
   checkNotice(licenses[2]!, notices().browser);
+  const earcut = (await readFile(file('licenses/earcut.txt'), 'utf8')).trimEnd();
+  assert.ok(licenses[2]!.includes(earcut), 'Missing embedded triangulation license');
   const server = await readFile(file('RoomServer.mjs'), 'utf8');
-  for (const path of ['LICENSE', 'node_modules/ws/LICENSE']) {
+  for (const path of ['LICENSE', 'node_modules/ws/LICENSE', 'licenses/async-limiter.txt']) {
     assert.ok(server.includes((await readFile(file(path), 'utf8')).trim()), 'Missing server license');
   }
   const page = html.slice(0, game.index);

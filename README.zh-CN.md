@@ -41,7 +41,7 @@ npm start
 
 开发 TypeScript 客户端时，安装依赖后运行 `npm run dev`。Vite 在本机回环地址提供页面，修改源码后整页刷新。开发时要联机，请在另一个终端保留 `npm start`，使用 8787 端口。按[开发指南](docs/zh-CN/DEVELOPMENT.md)安装测试浏览器后，运行 `npm run verify:full` 执行完整本地检查。
 
-在本机 Ubuntu 容器中执行主分支检查，请运行 `npm run ci:docker`。环境要求和六人专项检查见[本地 CI 指南](docs/zh-CN/DEVELOPMENT.md#用-docker-在本机运行-ci)。本地导出验证和恢复演练见[应急发行](docs/zh-CN/RELEASING.md#应急发行)。
+在本机 Ubuntu 容器中执行主分支检查，请运行 `npm run ci:docker`。环境要求和六人专项检查见[本地 CI 指南](docs/zh-CN/DEVELOPMENT.md#用-docker-在本机运行-ci)。本地导出验证和恢复演练见[应急发行](docs/zh-CN/RELEASING.md#应急发行)。远端应急发行仅适用于私有仓库。仓库公开后，按[公开维护流程](docs/zh-CN/DEVELOPMENT.md#公开后的维护)操作。
 
 浏览器打开 <http://127.0.0.1:8787/>。改动源码后重新构建并重启服务。在可信局域网内可以改用 `npm run lan`。要跨网络联机，按[独立部署指南](docs/zh-CN/DEPLOYMENT.md)运行 Worker。网页、房间请求和邀请链接使用同一个站点，构建时无需填写域名。
 
@@ -62,4 +62,4 @@ npm start
 
 在设置中展开「素材来源与许可」即可离线查看许可全文。提交代码或再分发前请阅读[开源检查](docs/zh-CN/OPEN_SOURCE.md)。安全问题请按[私密报告流程](SECURITY.zh-CN.md)反馈。
 
-本项目原创源码采用 [MIT](LICENSE)。依赖和字体保留各自的[第三方许可](THIRD_PARTY.txt)。天空与路面贴图来自 Poly Haven，详见[素材来源与 CC0 许可](assets/CREDITS.zh-CN.md)。
+本项目原创源码采用 [MIT](LICENSE)。依赖、内嵌代码和字体保留各自的[第三方许可](THIRD_PARTY.txt)。天空与路面贴图来自 Poly Haven，详见[素材来源与 CC0 许可](assets/CREDITS.zh-CN.md)。

@@ -41,7 +41,7 @@ npm start
 
 For TypeScript development, use `npm run dev` after installation. Vite serves the client on loopback and reloads the whole page on edits. For LAN play during development, keep `npm start` running on port 8787 in a separate terminal. Use `npm run verify:full` for the complete local checks after installing the test browser as described in [Development](docs/en/DEVELOPMENT.md).
 
-To run the main-branch checks on a local Ubuntu container, use `npm run ci:docker`. See [Local CI](docs/en/DEVELOPMENT.md#run-ci-locally-with-docker) for prerequisites and the six-player check. For a verified local export and recovery drill, see [Emergency release](docs/en/RELEASING.md#emergency-release).
+To run the main-branch checks on a local Ubuntu container, use `npm run ci:docker`. See [Local CI](docs/en/DEVELOPMENT.md#run-ci-locally-with-docker) for prerequisites and the six-player check. For a verified local export and recovery drill, see [Emergency release](docs/en/RELEASING.md#emergency-release). Emergency publication to GitHub requires a private repository. Once public, follow the [public maintenance process](docs/en/DEVELOPMENT.md#public-maintenance).
 
 Open <http://127.0.0.1:8787/>. Rebuild and restart the server after source changes. On a trusted LAN you can use `npm run lan` instead. For play across networks, follow the [deployment guide](docs/en/DEPLOYMENT.md) to run the Worker. The game, room requests and invitations share an origin. No hostname is needed at build time.
 
@@ -62,4 +62,4 @@ With the local server running, press **L** and select **LAN server** in two wind
 
 Open **Credits and licenses** in Settings to read the full notices offline. Read the [open source checklist](docs/en/OPEN_SOURCE.md) before contributing or redistributing. Use the [private reporting procedure](SECURITY.md) for security issues.
 
-The original source is available under the [MIT License](LICENSE). Dependencies and fonts retain their [third-party licenses](THIRD_PARTY.txt). The sky and road textures come from Poly Haven. See [credits and CC0 terms](assets/CREDITS.md) for attribution.
+The original source is available under the [MIT License](LICENSE). Dependencies, embedded code and fonts retain their [third-party licenses](THIRD_PARTY.txt). The sky and road textures come from Poly Haven. See [credits and CC0 terms](assets/CREDITS.md) for attribution.

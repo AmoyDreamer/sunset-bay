@@ -54,15 +54,21 @@ test('encoded destinations, IPv6, URL tokens and local home paths are rejected w
 });
 
 test('unreviewed email is redacted while the exact upstream copyright survives', () => {
-  const license = readFileSync(new URL('../../node_modules/ws/LICENSE', import.meta.url), 'utf8');
-  checkText('license', license);
   checkText('example', 'docs@example.org');
-  const author = license.split('\n').find((line) => line.includes('@'));
-  for (const line of [author!.replace('2011', '2012'), author!.split('<')[1]!.split('>')[0]!]) {
-    assert.throws(
-      () => checkText('guide', line),
-      (e) => e instanceof Error && e.message === 'guide:1: unreviewed email address',
-    );
+  for (const file of ['node_modules/ws/LICENSE', 'licenses/async-limiter.txt']) {
+    const license = readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
+    checkText(file, license);
+    checkText('THIRD_PARTY.txt', license);
+    checkText('RoomServer.mjs', license);
+    checkText('sunset-bay-1.0.0.zip', license);
+    assert.throws(() => checkText('guide', license), /unreviewed email address/);
+    const author = license.split('\n').find((line) => line.includes('@'));
+    for (const line of [author!.replace(/20\d\d/, '2000'), author!.split('<')[1]!.split('>')[0]!]) {
+      assert.throws(
+        () => checkText('THIRD_PARTY.txt', line),
+        (e) => e instanceof Error && e.message === 'THIRD_PARTY.txt:1: unreviewed email address',
+      );
+    }
   }
 });
 

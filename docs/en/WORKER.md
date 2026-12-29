@@ -12,6 +12,8 @@ Download `SHA256SUMS` from the same release and compare the ZIP’s SHA-256 dige
 node scripts/check-worker.mjs
 ```
 
+Require both exit code `0` and a line starting with `✓ Packaged Worker`. If the command exits silently or reports a missing migration, stop before deploying. Verify the digest and extract the whole ZIP into an empty directory again.
+
 The self-test requires no additional packages or network service. It applies the included migrations to an in-memory SQLite database, loads the Worker and checks same-origin requests, two players joining, five relay checkpoints and both departures. Test data disappears when the process exits. Cloud quotas, routing and real database performance require separate checks.
 
 The self-test also checks the page, version manifest, SHA-256 digest and auxiliary files. The digest identifies the original standalone HTML before the hosting marker is added.

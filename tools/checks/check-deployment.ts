@@ -36,10 +36,12 @@ function allowed(host: string) {
   );
 }
 
-// The ws license must retain its exact upstream copyright line. Don't exempt
-// an entire email domain or repeat the address in diagnostics.
-const wsCredit = 'd377fe587fb0e9ef49c763cfb7de77b959d8649ffe0791e0de1c63390ff16e7b';
-function checkContact(file: string, content: string) {
+// Match only reviewed upstream copyright lines in the files that distribute them.
+const credits = new Map([
+  ['d377fe587fb0e9ef49c763cfb7de77b959d8649ffe0791e0de1c63390ff16e7b', 'node_modules/ws/LICENSE'],
+  ['d02c3794bef585e0cd7bf1219a48459b1f82b2058bae1289db73c57388f6bdd4', 'licenses/async-limiter.txt'],
+]);
+function checkContact(file: string, content: string, source: string) {
   const email = /(?<![\w.+-])[\w.+-]{1,64}(?:\[bot\])?@[\w.-]{1,250}\.[a-z]{2,63}\b/gi;
   for (const match of content.matchAll(email)) {
     const address = match[0].toLowerCase();
@@ -54,7 +56,15 @@ function checkContact(file: string, content: string) {
     const start = content.lastIndexOf('\n', match.index) + 1;
     const end = content.indexOf('\n', match.index);
     const line = content.slice(start, end < 0 ? undefined : end).trim();
-    if (createHash('sha256').update(line).digest('hex') === wsCredit) continue;
+    const credit = credits.get(createHash('sha256').update(line).digest('hex'));
+    if (
+      credit &&
+      (source === credit ||
+        source === 'THIRD_PARTY.txt' ||
+        source === 'RoomServer.mjs' ||
+        /^sunset-bay-(?:worker-)?\d+\.\d+\.\d+\.zip$/.test(source))
+    )
+      continue;
     throw new Error(file + ':' + content.slice(0, start).split('\n').length + ': unreviewed email address');
   }
 }
@@ -70,7 +80,7 @@ export function checkText(file: string, text: string, source = file) {
     .replace(/(?:\\u00|\\x|%)(2e|2f|3a|3f|40|26|3d|5b|5d|5c)/gi, (_: string, hex: string) =>
       String.fromCharCode(Number.parseInt(hex, 16)),
     );
-  checkContact(file, content);
+  checkContact(file, content, source.replaceAll('\\', '/'));
   const privateData =
     /(?:^|[\s"'(=])(?:[a-z]:)?[\\/](?:users|home)[\\/][^\\/\s]+[\\/]|[?&](?:access_token|auth_token|api_key|signature|x-amz-signature)=[\w%+-]+/im.exec(
       content,
