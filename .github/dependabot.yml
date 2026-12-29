@@ -1,0 +1,20 @@
+version: 2
+# Pause routine update PRs while staging privately. Security updates have a separate limit.
+updates:
+  - package-ecosystem: npm
+    open-pull-requests-limit: 0
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    open-pull-requests-limit: 0
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

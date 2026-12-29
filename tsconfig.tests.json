@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "skipLibCheck": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": [
+    "tests/integration/**/*.ts",
+    "tests/fixtures/**/*.ts",
+    "tests/scenarios/**/*.ts",
+    "tests/e2e/**/*.ts"
+  ]
+}

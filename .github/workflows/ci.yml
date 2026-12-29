@@ -1,0 +1,136 @@
+name: Verify and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bay-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    outputs:
+      distribution: ${{ steps.bundle.outputs.artifact-id }}
+      tag_object: ${{ steps.pack.outputs.tag_object }}
+      manifest: ${{ steps.pack.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Check tracked paths, registry, licenses and deployment references
+        env:
+          BAY_HISTORY_ROOT: ${{ vars.BAY_HISTORY_ROOT }}
+        run: |
+          node tools/checks/check-history.ts
+          node tools/checks/check-source.ts
+          node tools/checks/check-deployment.ts --source
+      - name: Scan a clean index export for secrets before installing packages
+        run: |
+          set -euo pipefail
+          scanner="$RUNNER_TEMP/bay-scan"
+          mkdir -p "$scanner/source"
+          curl -q -fsSL --max-time 60 --retry 2 --proto '=https' --proto-redir '=https' \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            -o "$scanner/scan.tgz"
+          printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb "$scanner/scan.tgz" | sha256sum -c -
+          tar -xzf "$scanner/scan.tgz" -C "$scanner" gitleaks
+          git checkout-index --all --prefix="$scanner/source/"
+          "$scanner/gitleaks" git . --log-opts="HEAD --full-history -m" --ignore-gitleaks-allow --redact=100 --no-banner
+          "$scanner/gitleaks" dir "$scanner/source" --ignore-gitleaks-allow --redact=100 --no-banner
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm audit --audit-level=moderate
+      - name: Verify English and Simplified Chinese docs, links and translation records
+        run: npm run check:docs
+      - run: npm run verify
+      - run: npm run replay
+      - run: npm run test:soak
+      - run: npm run test:soak -- --profile=interconnect
+      - run: npm run test:soak -- --profile=serialized
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - name: Verify browser, gamepad, LAN, co-op, fallback and resource cleanup
+        run: npm run test:e2e
+      - name: Check six software-rendered clients without heartbeat workers
+        run: npm run test:software
+      - name: Check deployment addresses and package this version
+        id: pack
+        run: |
+          set -euo pipefail
+          npm run release:pack
+          npm run check:deployment -- --release
+          "$RUNNER_TEMP/bay-scan/gitleaks" dir artifacts/release --max-archive-depth 3 --ignore-gitleaks-allow --redact=100 --no-banner
+          node -p "'version=' + require('./package.json').version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag_object=$(git rev-parse --verify "$GITHUB_REF^{tag}")
+            manifest=$(sha256sum artifacts/release/SHA256SUMS | cut -d' ' -f1)
+            echo "tag_object=$tag_object" >> "$GITHUB_OUTPUT"
+            echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save verified distribution for a new tag only
+        if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sunset-bay-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/release/SunsetBay.html
+            artifacts/release/sunset-bay-${{ steps.pack.outputs.version }}.zip
+            artifacts/release/sunset-bay-worker-${{ steps.pack.outputs.version }}.zip
+            artifacts/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: verify
+    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v') && needs.verify.outputs.distribution != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.distribution }}
+          merge-multiple: true
+          path: release
+      - name: Verify checksums and publish to this repository
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_TAG: ${{ needs.verify.outputs.tag_object }}
+          VERIFIED_MANIFEST: ${{ needs.verify.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$VERIFIED_TAG" =~ ^[a-f0-9]{40}$ && "$VERIFIED_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          printf '%s  SHA256SUMS\n' "$VERIFIED_MANIFEST" | sha256sum -c -
+          # Compare the three expected local files. Never interpret paths from a supplied manifest.
+          sha256sum SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip" | cmp - SHA256SUMS
+          # Reject a tag deleted or moved since the read-only verification job.
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.sha')
+          [[ "$current" == "$VERIFIED_TAG" ]] || exit 1
+          notes=$(printf '%s\n\n%s' \
+            "Download SunsetBay.html for solo play or sunset-bay-$version.zip for LAN multiplayer. Use the Worker archive to self-host. Verify downloads with SHA256SUMS. [Changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)" \
+            "[简体中文](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.zh-CN.md)")
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "$notes" \
+            SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip" SHA256SUMS

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true
+  },
+  "include": ["apps/game/**/*.ts", "modules/localization/**/*.ts"],
+  "exclude": ["apps/game/workers/**/*.ts"]
+}

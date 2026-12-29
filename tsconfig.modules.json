@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {},
+  "include": [
+    "modules/simulation/**/*.ts",
+    "modules/localization/**/*.ts",
+    "modules/room/**/*.ts",
+    "modules/protocol/**/*.ts",
+    "tools/types/portable.d.ts"
+  ]
+}

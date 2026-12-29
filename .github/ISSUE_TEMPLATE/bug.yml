@@ -1,0 +1,41 @@
+name: Game issue (English)
+description: Report a reproducible problem with graphics, controls, saves or multiplayer
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security or privacy issues, follow the private reporting instructions in SECURITY.md at the repository root.
+        Remove URLs, invites, tokens, packet captures, nicknames, device identifiers and full saves.
+  - type: input
+    id: version
+    attributes:
+      label: Game version and environment
+      description: Include game version, operating system, browser and input method.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Game mode
+      options:
+        - Offline solo
+        - Same browser
+        - LAN server
+        - Online room
+        - Build or other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction steps
+      description: For multiplayer include player count, languages, host role and direct connection settings. Use fictional data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+      description: Hide the address bar, names, room details and private content in screenshots.
+    validations:
+      required: true

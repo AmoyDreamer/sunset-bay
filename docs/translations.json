@@ -1,0 +1,78 @@
+{
+  ".github/ISSUE_TEMPLATE/bug.yml": {
+    "en": "257959d101ff51c0a3ec4e18847a0d9a288913f1836de8a43e98dfc8c781f499",
+    "zh-CN": "3088a20a5facb99edbdec0f987a624bfb8d68993347b785b3e875b1ed5809099"
+  },
+  ".github/pull_request_template.md": {
+    "en": "97443a585d40adc26c6f84fb2d5331b77d10eab2288be19f4caf118eab02cbf2",
+    "zh-CN": "da75599104c6491a5d0e2fb3c9f0c62a97edcc2275afb3f26236a8539bd2987b"
+  },
+  "CHANGELOG.md": {
+    "en": "0e036b47cf9dfa161138aed9f6506f106000b83c7e50a36faf1d910077a5e72d",
+    "zh-CN": "7551a76c534dfe1f985154b6127c4da3541c90bf57d3aea9b459b5bd8a3357ac"
+  },
+  "CONTRIBUTING.md": {
+    "en": "89b7999e11bcfd199eda8161c1719eeee7c6caa63490e6184893e4aa85f53427",
+    "zh-CN": "5521ae1089a3710bcd5295999b14181fddf8ec615ed4ad7c80470abb03eb7423"
+  },
+  "README.md": {
+    "en": "9e9738d37b9f73bb7737f3aeb50c3bf6bb4e26f738f42f784d93c5b33822157f",
+    "zh-CN": "b2f840d887c51ef731157d7ca1368476442078d100b8f6bc4fa549cc8f3dff91"
+  },
+  "SECURITY.md": {
+    "en": "492e336377deeff7d2b029bc6382d45e3b63e4e6e8f04a882e8a259c6dac012e",
+    "zh-CN": "50a2afb0a58212fc8e0d0a800d93108d1e3445e8716f209f8996fde57671217a"
+  },
+  "assets/CREDITS.md": {
+    "en": "538949087fec6d301610ee1ce6cb31841e6860e085968123e09721c55f1175c8",
+    "zh-CN": "daa2db29b70ed0d40a9d2be686be36a9cbea573008b3e3dbbf8246f5dd5a6d28"
+  },
+  "docs/README.md": {
+    "en": "91fc7d96220ac552e57bb63bb2cf8e0a8cab272f63834b4d7bbdebefe231360d",
+    "zh-CN": "880da83041e68e6ec7192ae673eaf57da1b6a26ac541b344e7976895901749f7"
+  },
+  "docs/en/ARCHITECTURE.md": {
+    "en": "943c32beb2c0fdec0972fb9bf870a7bb51183cc383ccd3e3bf415eab04c8e85b",
+    "zh-CN": "aeaf5627314e15df3f7a37d3b67a1b4082c9f516f75d616ee135f3dcaa2dac5d"
+  },
+  "docs/en/DEPLOYMENT.md": {
+    "en": "6ad10d824c218bf0bb6aa8ab660fd309865bce34789e66f8ab69e841c3f42dea",
+    "zh-CN": "08dedf37ea1a832d0b9748b710e254bbfaf55d32ca22f0070ee90787e6b76569"
+  },
+  "docs/en/DEVELOPMENT.md": {
+    "en": "b645e8a19bd24246c98f4eb23df97b7f5c94a0519b1e8e8f662dacabce5663a2",
+    "zh-CN": "6f166f6efd59e31c839949ce6fcf2a4d62c8f54d1a587d58fb2faab463ce0b9d"
+  },
+  "docs/en/LOCALIZATION.md": {
+    "en": "a91daa233c0f5a036fe189ec60c0576d73fb3ce3d311f461de10cde1ad1235f3",
+    "zh-CN": "a10753c959b6787dca302117f9b66a74ecd5d5c99422148e03a94b38811cb000"
+  },
+  "docs/en/ONLINE.md": {
+    "en": "969eed1114a4d60e95e4a61db9400d7488cb55a4c856f276250399b8423e8e53",
+    "zh-CN": "be4b49e19670cd288aaedf728310ba076e3648fc23483c2e60b5f13e35d64488"
+  },
+  "docs/en/OPEN_SOURCE.md": {
+    "en": "33cc46cf9b96573fd3eb9b3aa12b6f801a62d877f9b0413ee42a4ef92fd44d2c",
+    "zh-CN": "6f1ccfe14a326c4b93378961ec8b73ebdefca9dab1a4be4ce999d6227a8d1a62"
+  },
+  "docs/en/PLAY.md": {
+    "en": "0ecb89c0ec94ae80a2b3acea995ae15fa3c2c93be76d727e0d61ef785e504b0b",
+    "zh-CN": "ab1c262c7c5dd36ba3d8a1ab151b8a5c9778091c26fd17c3606f54cc583544af"
+  },
+  "docs/en/PRIVACY.md": {
+    "en": "9658934f14152af388fed8e12beafc5a2390e02f8cd24e7a905410fc5fc76162",
+    "zh-CN": "8484395582043c2dd012d7fe1ae919333bff524b8eebf97a19ae402459126396"
+  },
+  "docs/en/RELEASING.md": {
+    "en": "c6f46cf976251d5033ec338caf4bce5b0f6f7dcfbf17ca0262cc3de77ddadc2c",
+    "zh-CN": "29cc782c8d98125d786fd9e2533251714e66901783fb42115ca7f3a3f6207309"
+  },
+  "docs/en/VALIDATION.md": {
+    "en": "d07e272eb59f09ae9e4f0b99e7114f409f448618933226b8c2d89266c6045169",
+    "zh-CN": "8390746805dc63fb84b5c8bf8cd389373ab102eb4de7ad82098d72db7186bdcb"
+  },
+  "docs/en/WORKER.md": {
+    "en": "0cc1347732e819df484f850b4ce68ce1e074f04e421bb7a485e98fd146273229",
+    "zh-CN": "425b7008bbe8b7b5477d24971b81e17cf898aaab1794b2fb319f986582fc3f7b"
+  }
+}

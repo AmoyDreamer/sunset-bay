@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Sunset Bay</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+        color-scheme: dark;
+        color: #f5f6fe;
+        background: #101326;
+        --muted: #b7bfd8;
+        --line: #373e5a;
+        --aqua: #83efda;
+        --warm: #ffbf93;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(ellipse 72% 370px at 70% 0%, #513044, transparent);
+      }
+      main {
+        width: min(820px, 94%);
+        margin: auto;
+        padding: 26px 0 60px;
+      }
+      header,
+      .line,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header,
+      .line {
+        justify-content: space-between;
+      }
+      header strong {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header strong:before {
+        content: '';
+        display: block;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(#ffdc8e, #ff7967);
+        mask-image: linear-gradient(
+          black 58%,
+          transparent 58% 64%,
+          black 64% 74%,
+          transparent 74% 82%,
+          black 82% 89%,
+          transparent 89%
+        );
+      }
+      h1 {
+        font-size: clamp(1.75rem, 5vw, 2.45rem);
+        letter-spacing: -0.025em;
+        margin: 22px 0 6px;
+        line-height: 1.2;
+      }
+      h2,
+      summary {
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin: 0;
+        color: var(--warm);
+      }
+      p {
+        color: var(--muted);
+        margin: 10px 0 16px;
+      }
+      section,
+      details {
+        background: #1b2138;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: clamp(15px, 3vw, 25px);
+        margin: 16px 0;
+      }
+      fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+        gap: 14px;
+        margin: 14px 0;
+      }
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        font-size: 1rem;
+        border-radius: 10px;
+        border: 1px solid #505874;
+        color: inherit;
+        min-height: 46px;
+        padding: 9px 12px;
+        background: #10162b;
+      }
+      input:not([type='checkbox']),
+      select {
+        color: white;
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+      }
+      input[type='checkbox'] {
+        width: 19px;
+        height: 19px;
+        min-height: 0;
+        vertical-align: middle;
+        margin: 0 8px 0 0;
+        accent-color: var(--aqua);
+      }
+      select {
+        height: 46px;
+        appearance: none;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+          linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position:
+          right 14px center,
+          right 9px center;
+        background-size: 5px 5px;
+        background-repeat: no-repeat;
+        padding-right: 24px;
+      }
+      .check {
+        padding: 7px 0;
+      }
+      button,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 680;
+      }
+      button:enabled:hover {
+        border-color: var(--aqua);
+      }
+      :focus-visible {
+        outline: 3px solid var(--warm);
+        outline-offset: 3px;
+      }
+      button:disabled,
+      fieldset:disabled {
+        opacity: 0.65;
+        cursor: default;
+      }
+      button.primary {
+        flex: 1;
+        background: var(--aqua);
+        color: #102635;
+        border-color: transparent;
+        min-height: 56px;
+      }
+      #clock {
+        color: var(--aqua);
+        font-size: 1.8rem;
+        font-variant-numeric: tabular-nums;
+      }
+      #marks {
+        padding: 0;
+        margin: 18px 0;
+      }
+      #marks li {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        border-bottom: 1px solid var(--line);
+        padding: 7px 0;
+        color: var(--muted);
+      }
+      #marks li.current {
+        color: var(--aqua);
+        font-weight: 700;
+      }
+      #marks span {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      output,
+      #result {
+        white-space: pre-line;
+        display: block;
+        color: var(--aqua);
+        overflow-wrap: anywhere;
+      }
+      [role='alert'],
+      [data-issue='true'] {
+        color: var(--warm);
+      }
+      #combine {
+        margin: 18px 0;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 430px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+        }
+        select {
+          padding: 8px 23px 8px 6px;
+        }
+        #review {
+          grid-template-columns: 1fr;
+        }
+        .actions button:first-child {
+          flex-basis: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong><span id="brand"></span> <small id="version">BUILD_VERSION</small></strong
+        ><button id="lang"></button>
+      </header>
+      <h1 id="title"></h1>
+      <p id="intro"></p>
+      <details id="merge">
+        <summary id="coordinator"></summary>
+        <p id="instructions"></p>
+        <input
+          id="files"
+          type="file"
+          accept=".json,application/json"
+          multiple
+          aria-labelledby="coordinator"
+        />
+        <div id="combine" role="status"></div>
+        <button id="summary" hidden></button>
+        <h2 id="driveTitle"></h2>
+        <p id="driveHelp"></p>
+        <input
+          id="drives"
+          type="file"
+          accept=".json,application/json"
+          multiple
+          aria-labelledby="driveTitle"
+        />
+        <output id="driveResults" style="white-space: pre-wrap; overflow-wrap: anywhere"></output>
+        <button id="driveSave" hidden></button>
+      </details>
+      <section>
+        <h2 id="setup"></h2>
+        <p id="privacy"></p>
+        <div class="actions"><button id="probe"></button><output id="graphics"></output></div>
+        <fieldset id="config">
+          <div class="grid" id="labels">
+            <label
+              ><span id="batchLabel"></span
+              ><input
+                id="batch"
+                inputmode="numeric"
+                pattern="[0-9]{4}"
+                maxlength="4"
+                required
+                autocomplete="off"
+                placeholder="0000"
+            /></label>
+          </div>
+          <label class="check"><input type="checkbox" id="direct" /><span id="directLabel"></span></label>
+          <label class="check"
+            ><input type="checkbox" id="independent" /><span id="confirmLabel"></span
+          ></label>
+        </fieldset>
+      </section>
+      <section>
+        <div class="line">
+          <h2 id="timing"></h2>
+          <span id="clock">0.0 s</span>
+        </div>
+        <p id="how"></p>
+        <div class="actions"><button class="primary" id="mark"></button><button id="undo"></button></div>
+        <div role="alert" id="error"></div>
+        <ol id="marks"></ol>
+        <output id="signals"></output>
+      </section>
+      <section>
+        <h2 id="export"></h2>
+        <p id="help"></p>
+        <div class="grid" id="review"></div>
+        <div class="actions"><button id="save" class="primary"></button></div>
+        <output id="result"></output>
+      </section>
+    </main>
+    <script>
+      /*CHECK*/
+    </script>
+  </body>
+</html>

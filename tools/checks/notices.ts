@@ -1,0 +1,41 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { checkMedia } from './check-source.ts';
+
+const root = new URL('../../', import.meta.url);
+const read = (name: string) => readFileSync(new URL(name, root), 'utf8').trimEnd();
+
+export function notices() {
+  function notice(name: string) {
+    const path = 'node_modules/' + name;
+    const { version, license } = JSON.parse(read(path + '/package.json'));
+    const expected = JSON.parse(read('package-lock.json')).packages[path];
+    if (version !== expected.version || license !== expected.license)
+      throw new Error('Installed package differs from lockfile. Run npm ci --ignore-scripts.');
+    return name + ' ' + version + '\n' + read(path + '/LICENSE');
+  }
+  const client = [notice('three'), notice('@fontsource/barlow-condensed')];
+  const credits = read('assets/CREDITS.md');
+  // Include the shared attribution above the Markdown separator in both locales.
+  const [header = '', notes] = credits.split('\n---\n');
+  const attribution = header.split('\n\n').slice(2).join('\n\n');
+  const chinese = read('assets/CREDITS.zh-CN.md');
+  if (chinese.split('\n---\n')[0]!.split('\n\n').slice(2).join('\n\n') !== attribution)
+    throw new Error('Texture attribution differs between languages');
+  if (!notes || !attribution.includes('CC0 1.0')) throw new Error('Missing texture attribution');
+  const browser = [read('LICENSE'), ...client, attribution.trim()].join('\n\n') + '\n';
+  if (/<\/script/i.test(browser)) throw new Error('Invalid inline license text');
+  return { browser, all: [...client, notice('ws'), credits, chinese].join('\n\n') + '\n' };
+}
+
+export function checkNotice(actual: string, expected: string) {
+  if (actual !== expected)
+    throw new Error('License text mismatch. Review dependency licenses and run npm run notices.');
+}
+
+if (import.meta.main) {
+  const { all } = notices();
+  if (process.argv.includes('--write')) writeFileSync(new URL('THIRD_PARTY.txt', root), all);
+  checkNotice(readFileSync(new URL('THIRD_PARTY.txt', root), 'utf8'), all);
+  checkMedia();
+  console.log('Dependency notices and reviewed media match.');
+}

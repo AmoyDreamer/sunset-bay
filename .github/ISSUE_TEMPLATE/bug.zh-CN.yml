@@ -1,0 +1,41 @@
+name: 游戏问题（简体中文）
+description: 报告可以复现的画面、操控、存档或联机问题
+body:
+  - type: markdown
+    attributes:
+      value: |
+        如遇安全或隐私问题，请按仓库根目录下 SECURITY.zh-CN.md 的说明私下报告。
+        不要提交网址、邀请码、票据、抓包、昵称、设备标识或完整存档。
+  - type: input
+    id: version
+    attributes:
+      label: 游戏版本与运行环境
+      description: 写明游戏版本、系统、浏览器和输入方式。
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 游戏方式
+      options:
+        - 离线单人
+        - 同浏览器多窗口
+        - 联机服务器
+        - 公网房间
+        - 构建或其他
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 最短复现步骤
+      description: 如涉及联机，请写人数、语言、是否房主与直连开关。使用虚构测试数据。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期和实际结果
+      description: 如需附图，请先遮住地址栏、昵称、房间信息和私人内容。
+    validations:
+      required: true
