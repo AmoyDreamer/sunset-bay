@@ -100,16 +100,34 @@ export function checkText(file: string, text: string, source = file) {
     const line = content.slice(0, userInfo.index).split('\n').length;
     throw new Error(file + ':' + line + ': user information in URL');
   }
+  // Only the complete upstream credit lines, never a host-wide exception.
+  // The Worker can embed the HTML with escaped newlines.
+  const client =
+    source === 'THIRD_PARTY.txt' ||
+    source === 'SunsetBay.html' ||
+    source === 'dist/server/index.js' ||
+    /^sunset-bay-(?:worker-)?\d+\.\d+\.\d+\.zip$/.test(source);
+  let links = content;
+  if (client || source === 'licenses/ltc.txt')
+    links = links.replace(
+      /(^|\n|\\n)  Project page: https:\/\/eheitzresearch\.wordpress\.com\/415-2\/(?=\r?\n|\\n|$)/g,
+      '$1',
+    );
+  if (client || source === 'licenses/filament.txt')
+    links = links.replace(
+      /(^|\n|\\n) +http:\/\/www\.apache\.org\/licenses\/(?:LICENSE-2\.0)?(?=\r?\n|\\n|$)/g,
+      '$1',
+    );
   const urls = /(?:https?:|wss?:|(?<![\w+/]))\/\/(?:[^\s/@"'<>?#]+@)?(\[[\da-f:.]+\]|[\w-]+(?:\.[\w-]+)+)/gi;
   const bare = /(?<![\w.@-])(?:[\w-]+\.)+(?:site|app|dev|cloud|io|net|org|com)\b/gi;
   for (const pattern of [urls, bare]) {
-    for (const match of content.matchAll(pattern)) {
+    for (const match of links.matchAll(pattern)) {
       const host = (match[1] ?? match[0]).toLowerCase();
       const releaseAPI =
         (source === 'tools/release/github.ts' || source === 'tools/checks/check-deployment.ts') &&
         ['api.github.com', 'uploads.github.com', 'release-assets.githubusercontent.com'].includes(host);
       if (!releaseAPI && !allowed(host)) {
-        const line = content.slice(0, match.index).split('\n').length;
+        const line = links.slice(0, match.index).split('\n').length;
         throw new Error(file + ':' + line + ': unexpected deployment address or unreviewed external host');
       }
     }

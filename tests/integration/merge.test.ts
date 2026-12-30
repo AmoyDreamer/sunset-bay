@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, type TestContext } from 'vitest';
 import { localMerge, hostedChecks, reviewId } from '../../tools/checks/merge.ts';
 import { confirmRemote, keychainArgs, mergeReader, repository } from '../../tools/checks/merge-access.ts';
@@ -274,6 +275,49 @@ test('no push without skip marker, or when workflow definitions have changed', a
   );
   assert.equal(tested, false);
   assert.equal(remoteMain(), base);
+});
+
+test('both push commands require SSH and run the same checks before approval', (t) => {
+  const { cwd, git, base, remoteMain } = setup(t);
+  const cli = fileURLToPath(new URL('../../tools/checks/merge.ts', import.meta.url));
+  // Invalid approval stops before any credential read or remote request.
+  const run = (...args: string[]) => {
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH },
+    });
+    assert.equal(result.status, 1);
+    return result.stderr;
+  };
+  const legacy = (repo: string) => run('apply', 'invalid', '--push', repo);
+  writeFileSync(join(cwd, '.nvmrc'), process.versions.node.split('.')[0]! + '\n');
+  writeFileSync(join(cwd, 'tools/ci/docker.sh'), 'exit 7\n');
+  assert.match(legacy('local'), /SSH origin/);
+  assert.match(run('safe', '--rehearsal', 'invalid'), /Docker socket/);
+  git('remote', 'set-url', 'origin', 'https://github.com/demo/game.git');
+  assert.match(legacy('demo/game'), /SSH origin/);
+  git('remote', 'set-url', 'origin', 'git@github.com:demo/game.git');
+  assert.match(legacy('demo/other'), /destination/);
+  assert.match(legacy('local'), /destination/);
+  assert.match(legacy('demo/game'), /Docker socket/);
+  assert.match(run('safe', 'invalid'), /Docker socket/);
+  writeFileSync(join(cwd, 'tools/ci/docker.sh'), 'test "$1" = --doctor\n');
+  assert.match(legacy('demo/game'), /invalid review approval/);
+  assert.match(run('safe', 'invalid'), /invalid review approval/);
+  assert.equal(remoteMain(), base);
+});
+
+test('a damaged receipt after transport stops the local fast-forward', async (t) => {
+  const { flow, git, remote, remoteMain, base, head, suite } = setup(t);
+  writeFileSync(
+    join(remote, 'hooks', 'post-receive'),
+    '#!/bin/sh\nfor f in ../clone/.git/bay-merge-*.json; do echo changed >> "$f"; done\n',
+    { mode: 0o700 },
+  );
+  await assert.rejects(flow.apply(reviewId(flow.prepare()), suite, 'local'), /Receipt changed/);
+  assert.equal(remoteMain(), head);
+  assert.equal(git('rev-parse', 'main'), base);
 });
 
 test('Keychain setup uses the exact SSH repository and an interactive, non-overwriting prompt', () => {

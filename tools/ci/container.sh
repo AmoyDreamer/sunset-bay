@@ -68,7 +68,6 @@ cp tools/ci/verify.sh "$tmp/verify.sh"
 
 # An empty build context prevents the source or Git history entering image layers.
 "${engine[@]}" build --builder "$context" --iidfile "$tmp/image" - < tools/ci/Dockerfile >&2
-echo "Local CI ($mode) at $revision" >&2
 options=(--cpuset-cpus=0,1 --memory=8g --shm-size=2g)
 if [[ ${DOCKER_DEFAULT_PLATFORM:-} == linux/amd64 && $("${engine[@]}" info --format '{{.Architecture}}') == aarch64 ]]; then
   # QEMU on ARM otherwise places some Go allocations outside the x64 runtime's address range.
@@ -80,11 +79,12 @@ if [[ $mode == full ]]; then
   identity=$("${engine[@]}" image inspect --format '{{json .RootFS.Layers}} {{json .Config}} {{.Os}}/{{.Architecture}} {{.Variant}}' "$(cat "$tmp/image")")
   host=$("${engine[@]}" info --format '{{.ID}} {{.OSType}}/{{.Architecture}} {{.ServerVersion}}')
   [[ $identity == '["sha256:'*'] {'*' linux/'* && -n $host ]] || exit 2
-  runtime=$(printf '%s\n' "$identity" "$host" "${DOCKER_DEFAULT_PLATFORM:-native}" "${options[@]}" | shasum -a 256)
-  runtime=${runtime%% *}
+  runtime=$(printf '%s\n' "$identity" "$host" "${DOCKER_DEFAULT_PLATFORM:-native}" "${options[@]}" |
+    node -e 'console.log(require("node:crypto").hash("sha256", require("node:fs").readFileSync(0)))')
   echo "CI runtime $runtime"
   if [[ $runtime == "${BAY_CI_REUSE:-}" ]]; then mode=refresh; fi
 fi
+echo "Local CI ($mode) at $revision" >&2
 COPYFILE_DISABLE=1 tar --format=ustar -C "$tmp" -cf - history.bundle work.patch verify.sh |
   "${engine[@]}" run --rm --init -i --pull=never "${options[@]}" \
     "$(cat "$tmp/image")" bash -ec '

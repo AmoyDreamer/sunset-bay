@@ -21,6 +21,18 @@
 
 核对新增素材的原始来源、作者、许可版本、修改方式和适用的保留名称条款。先人工复核，再更新[文件指纹](../../assets/inventory.json)。升级依赖时用 `npm run notices` 从已安装包的许可文件和素材记录刷新[第三方声明](../../THIRD_PARTY.txt)，逐行检查差异。此命令不会替换经审核的素材指纹。玩家可在「设置」下展开「素材来源与许可」，离线时也可查阅。检查依赖中复制或改编的代码。先与对应版本的上游原文核对 `licenses/` 中的许可，再复核测试用的 SHA-256 指纹和实际发布文件。
 
+### 内嵌代码与着色器
+
+本次复核覆盖 Three.js r187 [渲染器](https://github.com/mrdoob/three.js/tree/r187/src/renderers/shaders)中的 109 个着色器片段和 18 个着色器库文件。即便显卡从未执行某段代码，只要它以字符串形式进入发行包，也需要复核。游戏的着色器材质和编译钩子位于 `apps/game/render` 和 `apps/game/gameplay/life.ts`。`lens.ts` 中的噪声使用了 Jorge Jimenez 介绍的交错梯度噪声公式。
+
+- `Ray.js` 的射线与线段距离算法注明了来源 [Geometric Tools](https://github.com/pmjoniak/GeometricTools/blob/ae6e933f9ab3a5474d830700ea8d9445cc78ef4b/GTEngine/Include/Mathematics/GteDistRaySegment.h)。请保留 David Eberly 的署名和 [Boost 软件许可证 1.0](../../licenses/geometric-tools.txt)。
+- 物理光照着色器改编了 [LTC 多边形光源算法](https://github.com/selfshadow/ltc_code/blob/31e5e96b54f98f33098f8503003119ba2231a1c6/webgl/shaders/ltc/ltc_quad.fs)。请保留 [LTC 声明](../../licenses/ltc.txt)中的论文引用、许可条件和免责声明。
+- Three.js 根据 [Filament](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/shaders/src/surface_brdf.fs) 改编了 `D_Charlie` 和 `V_Neubelt`。请保留改编说明和 [Apache 2.0 许可条款](../../licenses/filament.txt)。对于 EON 漫反射模型，出于审慎考虑，也保留[参考实现](https://github.com/jamportz/EON-diffuse/blob/3745d9b895316b585451a4ba541a7f3015cdf6bd/main.glsl)的 [MIT 声明](../../licenses/eon.txt)。
+
+游戏没有启用[抖动](https://github.com/mrdoob/three.js/pull/11076#issuecomment-290235904)、[透射](https://github.com/mrdoob/three.js/pull/21884)或色调映射，包括 [AgX](https://github.com/mrdoob/three.js/pull/27366#issuecomment-1858811094) 和 [PBR Neutral](https://github.com/KhronosGroup/ToneMapping/blob/180b1a7bddec33f73fe41712a2963cc3ad8e5547/.reuse/dep5)。抖动示例 MslGR8 的单独再分发条款尚未核实。[Vite 构建](../../vite.config.ts)排除了这些未使用的实现，已安装的依赖保持原样。启用这些功能或升级 Three.js 前，请重新核对来源和许可。
+
+运行 `npm test -- tests/integration/distribution.test.ts` 和 `npm run verify:full`。检查离线页面、Worker 返回的页面和两个 ZIP 包的许可清单。将保留的着色器代码与实际渲染效果同已审查的构建进行对比。
+
 ## 检查源码和构建
 
 在干净的主分支检出目录中执行以下命令。需要 Node.js 26、npm、zip 和 unzip，审计命令需要访问 npm 注册表。

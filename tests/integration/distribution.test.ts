@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
+import { filterShaders } from '../../vite.config.ts';
 import { checkIndexEntry, checkLock, checkMedia } from '../../tools/checks/check-source.ts';
 import { checkNotice, notices } from '../../tools/checks/notices.ts';
 import { checkText } from '../../tools/checks/check-deployment.ts';
@@ -113,14 +114,62 @@ test('embedded licenses match independently reviewed originals and reach the cor
   assert.ok(read('node_modules/three/src/extras/lib/earcut.js').includes('mapbox/earcut/tree/v3.0.2'));
   for (const [name, expected] of [
     ['earcut', 'efde38c4dce02982d5675a59eeebc3045d611b215ad5f7d50b30e3bcda9d227f'],
+    ['geometric-tools', 'eb7f06316b1fdc0425d16168d53517e442cfcf7df8d886a7b6c392e34cc57348'],
+    ['ltc', 'f66da1f6844009742b608aea4678915d3a41619c8d7a2fea8762c95b06d0032e'],
+    ['filament', 'f39006c938e67b3ddde288ac3843f3d05418067495af5d19050c95258b445ac0'],
+    ['eon', '54e0801bea15536fe47b319e523d19e047b4c6653b580d8913dfb2ea6b952c03'],
     ['async-limiter', '3dbf4fc5933d7a1b573aad96ad3152b48067e636f94ce7afacfbcbf8159141df'],
   ] as const) {
     const text = read('licenses/' + name + '.txt').trimEnd();
     assert.equal(createHash('sha256').update(text).digest('hex'), expected);
     assert.ok(all.includes(text), 'Missing embedded license for ' + name);
-    assert.equal(browser.includes(text), name === 'earcut');
+    assert.equal(browser.includes(text), name !== 'async-limiter');
     assert.equal(lan.includes(text), name === 'async-limiter');
-    for (const edited of [text.replace(/^Copyright.*$/m, ''), text.slice(0, -20)])
-      assert.throws(() => checkNotice(all.replace(text, edited), all), /License text mismatch/);
+    for (const edited of [text.replace(/^[ ]*Copyright.*$/m, ''), text.slice(0, -20)]) {
+      const target = name === 'async-limiter' ? lan : browser;
+      for (const output of [all, target])
+        assert.throws(() => checkNotice(output.replace(text, edited), output), /License text mismatch/);
+    }
   }
+});
+
+test('upstream links stay confined to exact credit lines in their distributions', () => {
+  for (const file of ['licenses/ltc.txt', 'licenses/filament.txt']) {
+    const original = read(file);
+    const lines = original.split('\n').filter((line) => line.includes('://'));
+    assert.equal(lines.length, file.includes('ltc') ? 1 : 2);
+    for (const line of lines) {
+      for (const target of [
+        file,
+        'THIRD_PARTY.txt',
+        'SunsetBay.html',
+        'dist/server/index.js',
+        'sunset-bay-worker-1.0.0.zip',
+      ]) {
+        checkText(target, original);
+        for (const edited of [
+          line + 'other',
+          line + '?q=test',
+          line.replace('://', '://other.'),
+          'connect ' + line,
+        ])
+          assert.throws(() => checkText(target, original.replace(line, edited)), /external host/);
+      }
+      assert.throws(() => checkText('apps/game/main.ts', line), /external host/);
+      assert.throws(() => checkText('RoomServer.mjs', line), /external host/);
+    }
+  }
+});
+
+test('shader filtering fails closed when upstream chunks move or repeat', () => {
+  const upstream = read('node_modules/three/build/three.module.js');
+  const output = filterShaders(upstream);
+  for (const marker of ['dither_shift_RGB', 'agxDefaultContrastApprox', 'getIBLVolumeRefraction']) {
+    assert.ok(upstream.includes(marker));
+    assert.ok(!output.includes(marker));
+    assert.throws(() => filterShaders(upstream.replace(marker, 'changed')), /Review Three.js/);
+  }
+  assert.throws(() => filterShaders(upstream + upstream), /Review Three.js/);
+  for (const marker of ['LTC_Evaluate', 'D_Charlie', 'V_Neubelt', 'BRDF_EON'])
+    assert.ok(output.includes(marker));
 });

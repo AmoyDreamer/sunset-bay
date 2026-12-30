@@ -21,7 +21,15 @@ if (
   files[0].dynamicImports.length
 )
   throw new Error('Offline game must contain exactly one self-contained entry');
-const html = gamePage(files[0].code);
+const script = files[0].code;
+if (
+  !script.includes('Review shader provenance before enabling') ||
+  /dither_shift_RGB|getIBLVolumeRefraction|getVolumeTransmissionRay|agxDefaultContrastApprox|RRTAndODTFit|vec3 NeutralToneMapping/.test(
+    script,
+  )
+)
+  throw new Error('Unexpected Three.js shader distribution');
+const html = gamePage(script);
 if (/BUILD_VERSION|BAY_SKY_TEXTURE|BAY_ROAD_TEXTURE|FONT0|BAY_PRESENCE_WORKER|sourceMappingURL=/.test(html))
   throw new Error('Unresolved offline dependency');
 if (field) {

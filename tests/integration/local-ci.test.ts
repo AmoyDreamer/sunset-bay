@@ -49,6 +49,7 @@ test('the Ubuntu image pins the locked Chromium installer and the CI scanner', (
 test('the local launcher refuses a remote engine and propagates a failed container exit', () => {
   // Stub the host tools. No daemon, checkout or network is required in CI.
   const stub = `
+shasum() { return 127; }
 git() {
   case "$2" in
     --show-toplevel) pwd ;;
@@ -75,7 +76,7 @@ docker() {
 }
 `;
   const run = (endpoint: string, platform = '', root = '', record = '') =>
-    spawnSync('bash', ['-c', stub + read('tools/ci/container.sh'), 'docker.sh', 'HEAD'], {
+    spawnSync('bash', ['--norc', '-c', stub + read('tools/ci/container.sh'), 'docker.sh', 'HEAD'], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
@@ -98,10 +99,13 @@ docker() {
   assert.doesNotMatch(local.stdout, /--ulimit/);
   const record = local.stdout.match(/^CI runtime ([a-f0-9]{64})$/m)![1]!;
   assert.match(local.stdout, /verify HEAD full/);
+  assert.deepEqual(local.stderr.match(/^Local CI .+$/gm), ['Local CI (full) at HEAD']);
   const matched = run('unix:///var/run/docker.sock', '', '', record);
   assert.match(matched.stdout, /verify HEAD refresh/);
+  assert.deepEqual(matched.stderr.match(/^Local CI .+$/gm), ['Local CI (refresh) at HEAD']);
   const emulated = run('unix:///var/run/docker.sock', 'linux/amd64', '', record);
   assert.match(emulated.stdout, /verify HEAD full/);
+  assert.deepEqual(emulated.stderr.match(/^Local CI .+$/gm), ['Local CI (full) at HEAD']);
   assert.match(emulated.stdout, /--memory=8g .*--ulimit stack=-1:-1/);
   assert.equal(emulated.status, 91);
 });

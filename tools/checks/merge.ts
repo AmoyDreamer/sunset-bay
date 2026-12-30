@@ -235,7 +235,8 @@ export function localMerge(cwd: string, expectedRoot?: string) {
         'Expected an absolute local bare origin',
       );
     } else {
-      assert.ok(repository(url) === target && read, 'Check the named GitHub origin and read token');
+      // New writes require SSH. Recovery can still inspect historical HTTPS receipts.
+      assert.ok(repository(url, !after) === target && read, 'Check the named GitHub origin and read token');
       await hosted(plan, target, read, after);
     }
     remoteHeads(plan, after);
@@ -338,8 +339,11 @@ export function localMerge(cwd: string, expectedRoot?: string) {
           [base, head, branch].join(' '),
         );
         await confirmed(plan, target, read);
+        // A push can succeed while its local receipt is lost or changed.
+        receiptData(receipt);
       }
       advance(plan);
+      if (target) await verify(receipt, read);
       return receipt;
     } finally {
       rmdirSync(lock);
@@ -428,19 +432,21 @@ async function cli() {
     console.log('Verified reviewed main at ' + plan.head);
     return;
   }
-  const safe = mode === 'safe';
-  assert.ok(safe || mode === 'apply', 'Unexpected command');
+  assert.ok(mode === 'safe' || mode === 'apply', 'Unexpected command');
+  const legacyPush = mode === 'apply' && args[1] === '--push';
   let target: string | undefined;
-  if (safe) {
-    if (args[0] === '--rehearsal') {
+  if (mode === 'safe' || legacyPush) {
+    if (mode === 'safe' && args[0] === '--rehearsal') {
       args.shift();
       target = 'local';
-    } else target = flow.githubRepo();
+    } else {
+      target = flow.githubRepo();
+      if (legacyPush) {
+        assert.ok(args.length === 3 && args[2] === target, 'Expected the SSH origin as push destination');
+        args.splice(1);
+      }
+    }
     flow.checkTools();
-  } else if (args.length === 3 && args[1] === '--push') {
-    target = args.pop();
-    args.pop();
-    assert.ok(target, 'Expected a push destination');
   }
   assert.ok(args.length <= 1, 'Unexpected arguments');
   let approval = args[0];
@@ -467,7 +473,6 @@ async function cli() {
     target,
     read,
   );
-  if (safe) await flow.verify(receipt, read);
   console.log(target ? 'Verified origin and fast-forwarded local main.' : 'Fast-forwarded local main only.');
   console.log('Recheck with npm run merge:verify -- ' + receipt);
 }

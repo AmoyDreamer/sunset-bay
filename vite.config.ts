@@ -1,6 +1,7 @@
 import { transformSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ShaderChunk } from 'three';
 import { defineConfig } from 'vite';
 import { notices } from './tools/checks/notices.ts';
 
@@ -11,6 +12,28 @@ const game = (name: string) => read('apps/game/' + name);
 const version: string = JSON.parse(read('package.json')).version;
 const binary = (name: string) => readFileSync(name, 'base64');
 const font = 'node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2';
+
+// Drop dormant implementations from the distributable, not just the active GPU programs.
+// Keep the include keys and fail at shader compilation if a future material enables one.
+export function filterShaders(code: string) {
+  const unused = {
+    dithering_pars_fragment: 'DITHERING',
+    dithering_fragment: 'DITHERING',
+    transmission_pars_fragment: 'USE_TRANSMISSION',
+    transmission_fragment: 'USE_TRANSMISSION',
+    tonemapping_pars_fragment: 'TONE_MAPPING',
+  } as const;
+  for (const name of Object.keys(unused) as (keyof typeof unused)[]) {
+    const chunk = ShaderChunk[name];
+    const literal = JSON.stringify(chunk);
+    if (!chunk || code.indexOf(literal) < 0 || code.indexOf(literal) !== code.lastIndexOf(literal))
+      throw new Error('Review Three.js shader distribution: ' + name);
+    const guard =
+      '#ifdef ' + unused[name] + '\n#error Review shader provenance before enabling ' + name + '\n#endif';
+    code = code.replace(literal, JSON.stringify(guard));
+  }
+  return code;
+}
 
 // file:// cannot rely on module loading, an HTTP server, or a public directory.
 export function gamePage(script?: string) {
@@ -40,6 +63,7 @@ export default defineConfig({
       name: 'bay-page',
       transformIndexHtml: { order: 'pre', handler: () => gamePage() },
       transform(code, id) {
+        if (id === resolve('node_modules/three/build/three.module.js')) return filterShaders(code);
         if (id === resolve(entry)) {
           return code
             .replace('BAY_SKY_TEXTURE', () => 'data:image/jpeg;base64,' + binary('assets/sky.jpg'))

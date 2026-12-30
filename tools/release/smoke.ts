@@ -26,8 +26,12 @@ async function checkOffline() {
   new Script(game[2]!, { filename: 'SunsetBay.html' });
   assert.ok(licenses[1]!.includes('third-party-licenses') && licenses[2]!.includes('@fontsource/'));
   checkNotice(licenses[2]!, notices().browser);
-  const earcut = (await readFile(file('licenses/earcut.txt'), 'utf8')).trimEnd();
-  assert.ok(licenses[2]!.includes(earcut), 'Missing embedded triangulation license');
+  for (const name of ['earcut', 'geometric-tools', 'ltc', 'filament', 'eon']) {
+    const notice = (await readFile(file('licenses/' + name + '.txt'), 'utf8')).trimEnd();
+    assert.ok(licenses[2]!.includes(notice), 'Missing embedded license for ' + name);
+  }
+  for (const symbol of ['distanceSqToSegment', 'LTC_Evaluate', 'D_Charlie', 'V_Neubelt', 'BRDF_EON'])
+    assert.ok(game[2]!.includes(symbol), 'Review the origin of the bundled Three.js code: ' + symbol);
   const server = await readFile(file('RoomServer.mjs'), 'utf8');
   for (const path of ['LICENSE', 'node_modules/ws/LICENSE', 'licenses/async-limiter.txt']) {
     assert.ok(server.includes((await readFile(file(path), 'utf8')).trim()), 'Missing server license');

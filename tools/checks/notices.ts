@@ -16,7 +16,16 @@ export function notices() {
   // These implementations ship inside dependencies, outside the npm dependency graph.
   const earcut = 'Mapbox Earcut 3.0.2 (Three.js)\n' + read('licenses/earcut.txt');
   const limiter = 'async-limiter (adapted by ws)\n' + read('licenses/async-limiter.txt');
-  const client = [notice('three'), earcut, notice('@fontsource/barlow-condensed')];
+  const client = [
+    notice('three'),
+    earcut,
+    'Geometric Tools (ray-to-segment distance adapted in Three.js)\n' + read('licenses/geometric-tools.txt'),
+    'LTC (polygonal lights adapted in Three.js)\n' + read('licenses/ltc.txt'),
+    'Filament (D_Charlie and V_Neubelt adapted for the Three.js physical lighting shader)\n' +
+      read('licenses/filament.txt'),
+    'EON diffuse reference implementation (physical lighting in Three.js)\n' + read('licenses/eon.txt'),
+    notice('@fontsource/barlow-condensed'),
+  ];
   const lan = [notice('ws'), limiter].join('\n\n');
   const credits = read('assets/CREDITS.md');
   // Include the shared attribution above the Markdown separator in both locales.

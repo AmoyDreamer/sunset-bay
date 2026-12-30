@@ -21,6 +21,18 @@ The project’s [MIT license](https://opensource.org/license/mit) excludes indep
 
 Check new assets for original source, author, license version, modifications and applicable reserved names. Review manually before updating [file fingerprints](../../assets/inventory.json). On dependency upgrades use `npm run notices` to refresh [third-party notices](../../THIRD_PARTY.txt) from installed licenses and credits. Review the diff line by line. The command preserves approved asset fingerprints. Players can open **Credits and licenses** in Settings, even offline. Inspect copied and adapted code in dependencies. Compare each notice in `licenses/` with its versioned source before reviewing the SHA-256 test pins and the distributed files.
 
+### Embedded code and shaders
+
+The review covers Three.js r187, including the 109 shader chunks and 18 shader library files under [the renderer](https://github.com/mrdoob/three.js/tree/r187/src/renderers/shaders). Check code shipped as strings even when the GPU never runs it. The game’s shader materials and compile hooks live in `apps/game/render` and `apps/game/gameplay/life.ts`. The noise in `lens.ts` uses the interleaved gradient noise formula described by Jorge Jimenez.
+
+- The ray-to-segment distance routine in `Ray.js` credits [Geometric Tools](https://github.com/pmjoniak/GeometricTools/blob/ae6e933f9ab3a5474d830700ea8d9445cc78ef4b/GTEngine/Include/Mathematics/GteDistRaySegment.h). Retain David Eberly’s credit and the [Boost Software License 1.0](../../licenses/geometric-tools.txt).
+- The physical lighting shader adapts [LTC polygonal lighting](https://github.com/selfshadow/ltc_code/blob/31e5e96b54f98f33098f8503003119ba2231a1c6/webgl/shaders/ltc/ltc_quad.fs). Keep the paper citation, conditions and disclaimer in the [LTC notice](../../licenses/ltc.txt).
+- Three.js adapts `D_Charlie` and `V_Neubelt` from [Filament](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/shaders/src/surface_brdf.fs). Keep the adaptation credit and [Apache 2.0 terms](../../licenses/filament.txt). For the EON diffuse model, we also retain the [reference implementation’s](https://github.com/jamportz/EON-diffuse/blob/3745d9b895316b585451a4ba541a7f3015cdf6bd/main.glsl) [MIT notice](../../licenses/eon.txt) as a precaution.
+
+The game does not enable [dithering](https://github.com/mrdoob/three.js/pull/11076#issuecomment-290235904), [transmission](https://github.com/mrdoob/three.js/pull/21884) or tone mapping, including [AgX](https://github.com/mrdoob/three.js/pull/27366#issuecomment-1858811094) and [PBR Neutral](https://github.com/KhronosGroup/ToneMapping/blob/180b1a7bddec33f73fe41712a2963cc3ad8e5547/.reuse/dep5). We could not confirm separate redistribution terms for the dithering example MslGR8. The [Vite build](../../vite.config.ts) omits the unused implementations without editing the installed dependency. Review sources and licenses before enabling these features or upgrading Three.js.
+
+Run `npm test -- tests/integration/distribution.test.ts` and `npm run verify:full`. Check the notices in the offline page, the page served by the Worker and both ZIP inventories. Compare the retained shader code and active rendering with the reviewed build.
+
 ## Check source and builds
 
 Run the following in a clean main checkout with Node.js 26, npm, zip and unzip. Audits require the npm registry.
