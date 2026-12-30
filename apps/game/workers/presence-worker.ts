@@ -28,6 +28,9 @@ async function pulse() {
   try {
     await fetch(url, {
       method: 'POST',
+      mode: 'same-origin',
+      credentials: 'omit',
+      referrerPolicy: 'origin',
       headers: { 'Content-Type': 'application/json', 'X-Bay': '5' },
       body,
       cache: 'no-store',

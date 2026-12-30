@@ -40,7 +40,7 @@ npm run test:room -- --worker
 
 1. 准备此环境专用的 D1 数据库。新库依次执行 [0000_players.sql](../../drizzle/0000_players.sql)、[0001_city.sql](../../drizzle/0001_city.sql)、[0002_presence.sql](../../drizzle/0002_presence.sql)。已有库先备份，再核对迁移记录，只补未执行的脚本。可用 `PRAGMA table_info(bay_players)` 确认存在 `city`、`crew`、`direct`、`signals`、`main_thread`。
 2. 在托管平台将数据库绑定为 `DB`，让 Worker 通过 `env.DB` 访问。测试与生产使用不同的数据库。账号、实例标识、域名路由和部署凭据由运营者在仓库外管理。
-3. 将 `dist/server/index.js` 设为 ES 模块入口。把 `GET` 和 `HEAD` 请求的 `/`、`/index.html`、`/version.json`、`/favicon.ico`、`/robots.txt`、`/sitemap.xml` 以及 `POST /api/room` 交给同一个 Worker。反向代理需保留请求方法、JSON 请求体、`Content-Type` 和 `X-Bay`。
+3. 将 `dist/server/index.js` 设为 ES 模块入口。把 `GET` 和 `HEAD` 请求的 `/`、`/index.html`、`/version.json`、`/favicon.ico`、`/robots.txt`、`/sitemap.xml` 以及 `POST /api/room` 交给同一个 Worker。反向代理需保留请求方法、JSON 请求体、`Content-Type` 和 `X-Bay`。 请直接响应 `/api/room` 请求。游戏会拒绝该接口的重定向，发送房间请求时也不携带 Cookie。操作席位时使用房间凭据。
 4. 打开站点，按 **L** 选「公网房间」。也可在站点根路径后加 `#online` 打开大厅。邀请链接使用 `location.origin` 和房间码，普通同步与后台保活请求都发往当前站点的 `/api/room`。切换域名无需重新打包。独立数据库之间不共享房间，浏览器也按来源分别保存个人进度。
 
 ## 验证部署结果

@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'n
 import { isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { digest, evidence } from '../release/candidate.ts';
-import type { Request } from '../release/github.ts';
-import { confirmRemote, enroll, mergeReader, repository, takeCredentials } from './merge-access.ts';
+import { takeCredentials, type Request } from '../release/github.ts';
+import { confirmRemote, enroll, mergeReader, repository } from './merge-access.ts';
 import { checkHistory, checkIdentity, checkLocalIdentity } from './check-history.ts';
 import { checkText } from './check-deployment.ts';
 
@@ -415,7 +415,7 @@ async function fullDocker(head: string) {
 
 async function cli() {
   const [mode, ...args] = process.argv.slice(2);
-  const token = takeCredentials(process.env);
+  const { merge: token } = takeCredentials(process.env);
   assert.ok(!process.env.CI && !process.env.GITHUB_ACTIONS, 'Use a trusted local checkout');
   const flow = localMerge(process.cwd());
   if (mode === 'prepare' && !args.length) {

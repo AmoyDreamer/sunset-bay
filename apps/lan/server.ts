@@ -32,6 +32,12 @@ export function roomServer({
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader(
+      'Content-Security-Policy',
+      "base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'",
+    );
     if (!['/', '/SunsetBay.html'].includes(req.url ?? '')) return res.writeHead(404).end();
     if (!['HEAD', 'GET'].includes(req.method ?? '')) return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
     try {
@@ -56,12 +62,22 @@ export function roomServer({
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 10240, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
     const { origin, host } = req.headers;
+    // The offline file opens a loopback socket. "null" alone does not
+    // identify that file and must not grant access from another LAN device.
+    const loopbackFile =
+      origin === 'null' &&
+      req.socket.remoteAddress === '127.0.0.1' &&
+      host === '127.0.0.1:' + req.socket.localPort;
     if (
       req.url !== '/ws' ||
+      !host ||
+      req.headers['transfer-encoding'] !== undefined ||
+      (req.headers['content-length'] ?? '0') !== '0' ||
       sockets.clients.size >= 128 ||
-      (origin && origin !== 'null' && origin !== 'http://' + host && origin !== 'https://' + host)
+      (origin !== undefined && !loopbackFile && origin !== 'http://' + host && origin !== 'https://' + host)
     ) {
-      return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.once('error', () => socket.destroy());
+      return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n', () => socket.destroy());
     }
     sockets.handleUpgrade(req, socket, head, (ws) => {
       const link = hub.connect(
@@ -75,6 +91,7 @@ export function roomServer({
       ws.on('error', () => ws.terminate());
       ws.on('close', () => link.drop());
       ws.on('message', (bytes, binary) => {
+        if (ws.readyState !== WebSocket.OPEN) return;
         if (binary) return ws.close(1003);
         let msg: unknown;
         try {

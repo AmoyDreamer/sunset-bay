@@ -1,15 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +11,7 @@ import { checkBuild, checkRelease } from '../checks/check-deployment.ts';
 import { checkNotice, notices } from '../checks/notices.ts';
 import { transformSync } from 'esbuild';
 import { checkMedia } from '../checks/check-source.ts';
-import { rebuildAndCompare, runArchiveCheck, writeArchive } from './release-files.ts';
+import { releaseDirectory, rebuildAndCompare, runArchiveCheck, writeArchive } from './release-files.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // The release keeps its portable, dependency-free JS entry points even though
@@ -64,8 +56,7 @@ assert.ok(read(html).includes(browser), 'Rebuild the game with the current notic
 for (const path of ['LICENSE', 'node_modules/ws/LICENSE', 'licenses/async-limiter.txt']) {
   assert.ok(read(server).includes(read(path).toString().trim()), 'Stale room server notices');
 }
-const out = join(root, 'artifacts', 'release');
-mkdirSync(out, { recursive: true });
+const out = releaseDirectory(root);
 const stage = mkdtempSync(join(root, 'artifacts', 'pack-'));
 const gameZip = 'sunset-bay-' + version + '.zip';
 const workerZip = 'sunset-bay-worker-' + version + '.zip';

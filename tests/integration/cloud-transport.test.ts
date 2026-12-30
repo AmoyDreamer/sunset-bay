@@ -11,7 +11,7 @@ type Pending = {
 import { stalledClock } from '../fixtures/stalled-clock.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { cloudRoom } from '../../apps/game/network/internet.ts';
+import { cloudRoom, leaveCloud } from '../../apps/game/network/internet.ts';
 import { handle } from '../../apps/worker/worker.ts';
 import { database } from '../fixtures/room-db.ts';
 
@@ -70,6 +70,28 @@ async function room(ctx: TestContext) {
   return { tick, reply, transport, sent, received, losses: () => lost };
 }
 
+test('join, sync and leave stay on the original endpoint without ambient credentials', async (ctx) => {
+  const { transport } = await room(ctx);
+  transport.close();
+  const calls = vi.mocked(fetch).mock.calls;
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ left: true }));
+  await leaveCloud({ code: 'ABCDEF', token: 'guest' });
+  assert.deepEqual(
+    calls.map(([, options]) => JSON.parse(String(options?.body)).t),
+    ['join', 'sync', 'sync', 'sync', 'leave'],
+  );
+  for (const [path, options] of calls) {
+    assert.equal(path, '/api/room');
+    assert.equal(options?.method, 'POST');
+    assert.equal(options?.mode, 'same-origin');
+    assert.equal(options?.redirect, 'error');
+    assert.equal(options?.credentials, 'omit');
+    assert.equal(options?.referrerPolicy, 'origin');
+    assert.equal(options?.cache, 'no-store');
+  }
+  assert.equal(calls.at(-1)?.[1]?.keepalive, true);
+});
+
 test('six racing clients pace overlapping requests and send only the latest position', async (ctx) => {
   let now = 0;
   const players = Array.from({ length: 6 }, (_, i) => ({ id: String(i) }));
@@ -90,7 +112,12 @@ test('six racing clients pace overlapping requests and send only the latest posi
     stats!.busy--;
     return Response.json({
       joined: t === 'join' ? { t: 'joined', code: 'ABCDEF', id, token: id } : undefined,
-      room: { t: 'room', players, time, race: { ended: false } },
+      room: {
+        t: 'room',
+        players,
+        time,
+        race: { ended: false, rows: players.map(({ id }) => ({ id, cp: 0, x: 4 })) },
+      },
     });
   });
   const clients = players.map(({ id }) =>
@@ -112,7 +139,7 @@ test('six racing clients pace overlapping requests and send only the latest posi
 test('a delayed poll cannot roll back a command at the same server millisecond', async (ctx) => {
   const { reply, transport, sent, received } = await room(ctx);
   transport.send({ t: 'team', p: sampleState(), op: 'start' });
-  await reply(sent.at(-1)!, { team: { chapter: 0, rev: 1 } });
+  await reply(sent.at(-1)!, { team: { chapter: 0, gate: 0, rev: 1 } });
   await reply(sent[2]!);
   await reply(sent[1]!, { time: 900 });
   assert.equal(expectMessage(received.at(-1), 'room').team?.rev, 1);
@@ -123,7 +150,7 @@ test('a newer chapter supersedes old positions but cannot hide their delivery de
   await tick(1600);
   transport.send({ t: 'team', p: sampleState(), op: 'start' });
   await tick(80);
-  await reply(sent.at(-1)!, { team: { id: 'run', chapter: 0, rev: 1 } });
+  await reply(sent.at(-1)!, { team: { id: 'run', chapter: 0, gate: 0, rev: 1 } });
   await reply(sent[1]!, { time: 2000 });
   await tick(500);
   assert.equal(expectMessage(received.at(-1), 'room').team?.id, 'run');
@@ -136,7 +163,7 @@ test('a fast story command bypasses a movement backlog without reopening it', as
   const [first, second, third] = polls();
   await tick(1600);
   await reply(first!);
-  const team = { id: 'run', chapter: 2, rev: 5 };
+  const team = { id: 'run', chapter: 2, gate: 0, rev: 5 };
   transport.send({ t: 'team', p: sampleState(), op: 'gate', run: 'run', rev: 4, index: 2 });
   const command = sent.at(-1)!;
   assert.equal(command.packet.t, 'team');
@@ -163,7 +190,7 @@ test('a movement timeout drains the backlog even if a subsequent command succeed
   assert.ok(sent[1]!.signal.aborted);
   transport.send({ t: 'team', p: sampleState(), op: 'start' });
   await tick(50);
-  await reply(sent.at(-1)!, { team: { id: 'run', chapter: 0, rev: 1 } });
+  await reply(sent.at(-1)!, { team: { id: 'run', chapter: 0, gate: 0, rev: 1 } });
   await tick(220);
   assert.equal(sent.length, 5);
   await reply(sent[2]!, { time: 5000 });
@@ -204,7 +231,7 @@ test('a pre-command poll cannot confirm a later launch, even if its response arr
       { id: 'b', online: true },
     ],
   };
-  await reply(sent[2]!, { ...snapshot, team: { id: 'old', chapter: 0, rev: 1 } });
+  await reply(sent[2]!, { ...snapshot, team: { id: 'old', chapter: 0, gate: 0, rev: 1 } });
   assert.equal(first!.signal.aborted, false);
   first!.resolve({ ok: false });
   await settle();
@@ -219,8 +246,8 @@ test('a previous finish or a race without this seat cannot consume a pending Rea
   const command = sent.at(-1);
   assert.equal(command!.packet.t, 'ready');
   for (const race of [
-    { id: 'old', ended: true, rows: [{ id: 'a' }] },
-    { id: 'other', ended: false, rows: [{ id: 'b' }] },
+    { id: 'old', ended: true, rows: [{ id: 'a', cp: 0, x: 4 }] },
+    { id: 'other', ended: false, rows: [{ id: 'b', cp: 0, x: 4 }] },
   ]) {
     await tick(2400);
     assert.equal(sent.at(-1)!.packet.t, 'sync');
@@ -229,7 +256,7 @@ test('a previous finish or a race without this seat cannot consume a pending Rea
         { id: 'a', online: true, ready: false },
         { id: 'b', online: true },
       ],
-      team: { chapter: 6 },
+      team: { chapter: 6, ending: 0 },
       race,
     });
     assert.equal(command!.signal.aborted, false);
@@ -252,7 +279,7 @@ test('a late command error cannot undo a newer launch receipt', async (ctx) => {
       { id: 'a', online: true },
       { id: 'b', online: true },
     ],
-    team: { id: 'current', chapter: 0, rev: 1 },
+    team: { id: 'current', chapter: 0, gate: 0, rev: 1 },
   });
   assert.equal(command!.signal.aborted, true);
   late.resolve({ error: 'already running' });
@@ -312,11 +339,17 @@ for (const [label, claim, progress, attempts, backoff] of [
   [
     'gate before the third attempt times out',
     { op: 'gate', rev: 4, index: 0 },
-    { chapter: 2, rev: 5 },
+    { chapter: 2, gate: 0, rev: 5 },
     3,
     false,
   ],
-  ['final scene during retry backoff', { op: 'scene', rev: 15, choice: 0 }, { chapter: 6, rev: 16 }, 1, true],
+  [
+    'final scene during retry backoff',
+    { op: 'scene', rev: 15, choice: 0 },
+    { chapter: 6, ending: 0, rev: 16 },
+    1,
+    true,
+  ],
 ] as const) {
   test(`shared progress supersedes a guest's ${label}`, async (ctx) => {
     const { tick, reply, transport, sent, received, losses } = await room(ctx);
@@ -371,7 +404,7 @@ test('a co-op update drops only superseded actions from the active request and q
       { id: 'a', online: true },
       { id: 'b', online: true },
     ],
-    team: { id: 'drive', chapter: 2, rev: 5 },
+    team: { id: 'drive', chapter: 2, gate: 0, rev: 5 },
   });
   assert.ok(pending.signal.aborted);
   await tick(10);
@@ -388,8 +421,8 @@ test('unchanged progress and a higher revision from another run cannot confirm a
   const command = sent.at(-1)!;
   for (const pending of sent.slice(1, 4)) await reply(pending);
   for (const team of [
-    { id: 'drive', chapter: 2, rev: 4 },
-    { id: 'other', chapter: 2, rev: 5 },
+    { id: 'drive', chapter: 2, gate: 0, rev: 4 },
+    { id: 'other', chapter: 2, gate: 0, rev: 5 },
   ]) {
     await tick(2400);
     assert.equal(sent.at(-1)!.packet.t, 'sync');
@@ -563,7 +596,7 @@ test('a burst of parallel losses inside a slow round trip keeps the current tick
   await tick(400);
   assert.equal(sent.length, 5);
   assert.equal(sent.at(-1)!.packet.t, 'sync');
-  await reply(sent.at(-1)!, { team: { chapter: 0, rev: 6 } });
+  await reply(sent.at(-1)!, { team: { chapter: 0, gate: 0, rev: 6 } });
   assert.equal(expectMessage(received.at(-1), 'room').team!.rev, 6);
   assert.equal(losses(), 0);
 });
@@ -581,7 +614,7 @@ test('two lost movement polls cannot consume a chapter command retry', async (ct
   const retry = sent.at(-1);
   assert.notEqual(retry, claim);
   assert.deepEqual(retry!.packet, claim!.packet);
-  await reply(retry!, { team: { chapter: 0, rev: 5 } });
+  await reply(retry!, { team: { chapter: 0, gate: 0, rev: 5 } });
   assert.equal(losses(), 0);
 });
 

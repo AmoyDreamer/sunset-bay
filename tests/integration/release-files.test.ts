@@ -10,12 +10,19 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
+  readdirSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { rebuildAndCompare, runArchiveCheck, writeArchive } from '../../tools/release/release-files.ts';
+import {
+  releaseDirectory,
+  rebuildAndCompare,
+  runArchiveCheck,
+  writeArchive,
+} from '../../tools/release/release-files.ts';
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'bay-inputs-'));
@@ -57,6 +64,22 @@ test('a packaged self-test must exit cleanly and print its own completion marker
   }
   writeFileSync(join(root, worker), success);
   run();
+});
+
+test('packaging refuses linked output directories before creating or replacing files', (t) => {
+  const { root, stage } = fixture(t);
+  const parent = join(root, 'artifacts');
+  symlinkSync(stage, parent, 'dir');
+  assert.throws(() => releaseDirectory(root), /directory/);
+  assert.deepEqual(readdirSync(stage), []);
+  rmSync(parent);
+  mkdirSync(parent);
+  symlinkSync(stage, join(parent, 'release'), 'dir');
+  assert.throws(() => releaseDirectory(root), /directory/);
+  assert.deepEqual(readdirSync(stage), []);
+  rmSync(join(parent, 'release'));
+  assert.equal(releaseDirectory(root), join(parent, 'release'));
+  assert.equal(releaseDirectory(root), join(parent, 'release'));
 });
 
 test('packaging rejects drift in each verified output without overwriting it', (t) => {

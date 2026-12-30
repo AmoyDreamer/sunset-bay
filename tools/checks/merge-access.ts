@@ -58,13 +58,6 @@ function fromKeychain(repo: string) {
   }
 }
 
-export function takeCredentials(env: NodeJS.ProcessEnv) {
-  const token = env.BAY_MERGE_TOKEN;
-  for (const key of ['BAY_MERGE_TOKEN', 'BAY_RELEASE_TOKEN', 'BAY_BILLING_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'])
-    delete env[key];
-  return token;
-}
-
 // Resolve once, only after validating the repository. Never fall back on an
 // unrelated login, send a write request or return API response bodies on error.
 export function mergeReader(repo: string, load = fromKeychain, client = github): Request {

@@ -64,15 +64,26 @@ function protectPresence(session: Session) {
   };
 }
 
+// Room tickets and direct-link negotiation belong only to this endpoint.
+// Send the origin for the server's POST check, without a page path or query.
+function postRoom(packet: object, options: Pick<RequestInit, 'signal' | 'keepalive'>) {
+  return fetch('/api/room', {
+    ...options,
+    method: 'POST',
+    mode: 'same-origin',
+    redirect: 'error',
+    credentials: 'omit',
+    referrerPolicy: 'origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-Bay': '5' },
+    body: JSON.stringify(packet),
+  });
+}
+
 // Leaving is independent of the movement pipeline. A reconnecting client
 // still owns its ticket even when its previous transport has already closed.
 export function leaveCloud({ code, token }: Session) {
-  return fetch('/api/room', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Bay': '5' },
-    body: JSON.stringify({ code, token, t: 'leave' }),
-    keepalive: true,
-  }).catch(() => {});
+  return postRoom({ code, token, t: 'leave' }, { keepalive: true }).catch(() => {});
 }
 
 // A teammate may have won the objective. The referee will never accept
@@ -336,13 +347,7 @@ export function cloudRoom(join: Join, onMessage: Receive, lost: () => void) {
         lastCityValue = city;
         lastCity = begin;
       }
-      const res = await fetch('/api/room', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Bay': '5' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-        cache: 'no-store',
-      });
+      const res = await postRoom(body, { signal: controller.signal });
       if (!res.ok) throw new Error('offline');
       const raw: unknown = await res.json();
       if (closed) {
@@ -381,12 +386,7 @@ export function cloudRoom(join: Join, onMessage: Receive, lost: () => void) {
           fast = fastLane(
             answer.joined,
             async (packet) => {
-              await fetch('/api/room', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Bay': '5' },
-                body: JSON.stringify({ ...session, ...packet }),
-                signal: AbortSignal.timeout(6500),
-              });
+              await postRoom({ ...session, ...packet }, { signal: AbortSignal.timeout(6500) });
             },
             onMessage,
           );

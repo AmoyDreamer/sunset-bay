@@ -1,4 +1,6 @@
-import { capacity, isCode, record, type PlayerState } from '../../../modules/protocol/protocol.ts';
+import { capacity, gates, isCode, record, type PlayerState } from '../../../modules/protocol/protocol.ts';
+import { episodes, finales } from '../../../modules/simulation/plot.ts';
+import { operations } from '../../../modules/room/operations.ts';
 import type { HubPacket } from '../../../modules/room/hub.ts';
 import type { Command } from '../../../modules/room/team.ts';
 export type Join = { t: 'join'; code: string; name: string; direct?: boolean; token?: string };
@@ -25,6 +27,26 @@ export interface Transport {
   close(): void;
   stats?: { ms?: number; count?: number; tripMs: number; jitter: number };
 }
+function index(value: unknown, length: number) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < length;
+}
+
+// These values select paths and endings, and become part of the HUD text.
+function validProgress(value: unknown) {
+  if (!record(value)) return false;
+  const { chapter, gate, kind, pads, start, elapsed } = value;
+  if (typeof chapter !== 'number' || !index(chapter, episodes.length + 1)) return false;
+  if (start != null && !Number.isFinite(start)) return false;
+  const done = chapter === episodes.length;
+  if (kind == null)
+    return done ? index(value.ending, finales.length) : index(gate, episodes[chapter]?.path?.length ?? 1);
+  if (kind !== 'relay' && kind !== 'grid') return false;
+  if (!Array.isArray(pads) || pads.length > 2 || !pads.every((id) => id === null || typeof id === 'string'))
+    return false;
+  if (done) return typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed > 0;
+  return chapter === 0 && index(gate, kind === 'grid' ? 2 : operations.relay.path.length);
+}
+
 export function isPacket(value: unknown): value is Exclude<Incoming, FastPacket> {
   if (!record(value)) return false;
   if (value.t === 'error') return typeof value.text === 'string';
@@ -43,8 +65,22 @@ export function isPacket(value: unknown): value is Exclude<Incoming, FastPacket>
     return false;
   if (!value.players.every((p: unknown) => record(p) && typeof p.id === 'string')) return false;
   if (value.city != null && typeof value.city !== 'string') return false;
-  if (value.team != null && (!record(value.team) || !Number.isInteger(value.team.chapter))) return false;
-  if (value.race != null && !record(value.race)) return false;
+  if (value.team != null && !validProgress(value.team)) return false;
+  if (value.race != null) {
+    const race = value.race;
+    if (!record(race) || !Array.isArray(race.rows) || race.rows.length > capacity) return false;
+    if (
+      !race.rows.every(
+        (row: unknown) =>
+          record(row) &&
+          typeof row.id === 'string' &&
+          index(row.cp, gates.length + 1) &&
+          Number.isFinite(row.x) &&
+          (row.ms == null || Number.isFinite(row.ms)),
+      )
+    )
+      return false;
+  }
   if (
     value.seeds != null &&
     (!record(value.seeds) ||

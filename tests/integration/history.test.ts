@@ -1,7 +1,7 @@
 import type { TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test, vi } from 'vitest';
@@ -272,6 +272,15 @@ test('installed hooks reject unsafe commits and actual pushes without trusting a
   install();
   install();
   install('--check');
+  for (const name of ['commit-msg', 'pre-push']) {
+    const path = join(dir, name);
+    chmodSync(path, 0o600);
+    assert.throws(() => install('--check'));
+    rmSync(path);
+    assert.throws(() => install('--check'));
+    install();
+    install('--check');
+  }
   const snap = join(dir, 'bay-privacy/tools/checks/check-history.ts');
   writeFileSync(snap, 'outdated');
   assert.throws(() => install('--check'));

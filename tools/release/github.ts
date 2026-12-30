@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
 
+// Capture only dedicated credentials. Do not let Git, hooks or Docker inherit them.
+export function takeCredentials(env: NodeJS.ProcessEnv) {
+  const { BAY_MERGE_TOKEN: merge, BAY_RELEASE_TOKEN: release, BAY_BILLING_TOKEN: billing } = env;
+  for (const key of ['BAY_MERGE_TOKEN', 'BAY_RELEASE_TOKEN', 'BAY_BILLING_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'])
+    delete env[key];
+  return { merge, release, billing };
+}
+
 export type Request = (
   path: string,
   method?: 'GET' | 'POST' | 'PATCH',

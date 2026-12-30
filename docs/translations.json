@@ -20,8 +20,8 @@
     "zh-CN": "407e10b68edc720f51caa43a1548d7773fbe2bf8ac72aa039c7d15b9d0d43472"
   },
   "SECURITY.md": {
-    "en": "492e336377deeff7d2b029bc6382d45e3b63e4e6e8f04a882e8a259c6dac012e",
-    "zh-CN": "50a2afb0a58212fc8e0d0a800d93108d1e3445e8716f209f8996fde57671217a"
+    "en": "a994282aa7b28b50ffcdd640fadb322724bb2914b43230ebba15d2770d31c709",
+    "zh-CN": "da32cef2be2c829a26b9d548bef28e25d6ce86a31287b7542fbc2f8acd53ebe1"
   },
   "assets/CREDITS.md": {
     "en": "538949087fec6d301610ee1ce6cb31841e6860e085968123e09721c55f1175c8",
@@ -36,8 +36,8 @@
     "zh-CN": "aeaf5627314e15df3f7a37d3b67a1b4082c9f516f75d616ee135f3dcaa2dac5d"
   },
   "docs/en/DEPLOYMENT.md": {
-    "en": "02b29dad05ca6bd00688fdd4b8ee79c05012367c6a64094f9700eb17b70747ab",
-    "zh-CN": "07edc87cc2319f516c30bae10b1f68d47d548a485cccd1ad342f74459fa31de6"
+    "en": "051a12b929f92762393e22ed7f80460a8ae79d530a4f7d44527b14360f3a14d0",
+    "zh-CN": "fc839852f64ef445b7f12a8fd16dda813fd41c76c1b340c780c75f1cbdecb5aa"
   },
   "docs/en/DEVELOPMENT.md": {
     "en": "80f650e6606b772b97fb5e8b602f4f722c104ad5b3934524b4bb36bd3a96fee5",
@@ -72,7 +72,7 @@
     "zh-CN": "8390746805dc63fb84b5c8bf8cd389373ab102eb4de7ad82098d72db7186bdcb"
   },
   "docs/en/WORKER.md": {
-    "en": "843f4dcf3fe3ad201e550232bbe8f2315e8a714553d317387887f7d2e6741585",
-    "zh-CN": "0b677b75722f6951024a82f07713cead2bbf883ce0afd2d39d478b735a6a4cce"
+    "en": "256997a0fe5b9022e5d9752de18920310bbe617c9e5cfa1fcc1de82fc40078c8",
+    "zh-CN": "a9c5bda8d611136c60fd127a78551b251f7400113669596d28242942f57b3e52"
   }
 }

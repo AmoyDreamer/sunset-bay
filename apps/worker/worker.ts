@@ -299,7 +299,7 @@ export async function handle(db: RoomDatabase, msg: unknown, now = Date.now()): 
     if (next.error) return err(next.error);
     if (next.stale) return { room };
     const write = sql(
-      'UPDATE bay_players SET crew=?,ready=0 WHERE code=? AND crew IS ? AND EXISTS(SELECT 1 FROM bay_players WHERE code=? AND ticket=? AND touched>? AND heat=?)',
+      'UPDATE bay_players SET crew=?,ready=0 WHERE code=? AND crew IS ? AND EXISTS(SELECT 1 FROM bay_players WHERE code=? AND ticket=? AND touched>? AND heat=? AND joined=?)',
       next.team ? JSON.stringify(next.team) : null,
       code,
       me.crew,
@@ -307,6 +307,7 @@ export async function handle(db: RoomDatabase, msg: unknown, now = Date.now()): 
       token,
       now - ttl,
       me.heat,
+      me.joined,
     );
     const [, updated] = await db.batch([write, list()]);
     if (!read(updated).some((r) => r.ticket === token)) return expired();
@@ -346,9 +347,11 @@ export async function handle(db: RoomDatabase, msg: unknown, now = Date.now()): 
       return err('请等待其他玩家准备。');
     const heat = randomId(14),
       begin = now + 4200;
+    // The host can leave or move to the back of the roster between list() and
+    // this transaction. Validate the same seat and election order on every lane.
     const claims = rows.map((r, i) =>
       sql(
-        'UPDATE bay_players SET heat=?, start_ms=?, lane=?, ready=0, progress=? WHERE code=? AND pid=? AND heat=? AND crew IS ?',
+        'UPDATE bay_players SET heat=?, start_ms=?, lane=?, ready=0, progress=? WHERE code=? AND pid=? AND heat=? AND crew IS ? AND EXISTS(SELECT 1 FROM bay_players WHERE code=? AND ticket=? AND joined=?)',
         heat,
         begin,
         lanes[i],
@@ -362,10 +365,15 @@ export async function handle(db: RoomDatabase, msg: unknown, now = Date.now()): 
         r.pid,
         r.heat,
         r.crew,
+        code,
+        token,
+        me.joined,
       ),
     );
     const batch = await db.batch([...claims, list()]);
-    return { room: summary(read(batch[batch.length - 1]), now, token, msg) };
+    const updated = read(batch[batch.length - 1]);
+    if (!updated.some((r) => r.ticket === token)) return expired();
+    return { room: summary(updated, now, token, msg) };
   }
   let member = me,
     snapshot = room;
@@ -421,6 +429,8 @@ export async function handle(db: RoomDatabase, msg: unknown, now = Date.now()): 
 const common = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
+  'content-security-policy': "base-uri 'none'; object-src 'none'; form-action 'none'",
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 const standard = { ...common, 'cache-control': 'no-store', 'cdn-cache-control': 'no-store' };
 const empty = (status: number) => new Response(null, { status, headers: standard });
@@ -489,24 +499,23 @@ export default {
     const limit = ['4', '5'].includes(req.headers.get('X-Bay') ?? '') ? 10240 : 2200;
     if (Number(req.headers.get('Content-Length')) > limit) return empty(413);
     if (!req.body) return empty(400);
-    const stream = req.body.getReader(),
-      data = new Uint8Array(limit);
-    let n = 0;
-    while (true) {
-      const part = await stream.read();
-      if (part.done) break;
-      if (n + part.value.byteLength > data.length) {
-        await stream.cancel();
-        return empty(413);
-      }
-      data.set(part.value, n);
-      n += part.value.byteLength;
-    }
-    const body = new TextDecoder().decode(data.subarray(0, n));
-    if (body.length > limit) return empty(413);
     let msg: unknown;
     try {
-      msg = JSON.parse(body);
+      const stream = req.body.getReader();
+      const data = new Uint8Array(limit);
+      let n = 0;
+      while (true) {
+        const part = await stream.read();
+        if (part.done) break;
+        if (n + part.value.byteLength > limit) {
+          // Cancellation may fail when a client has already disconnected.
+          await stream.cancel().catch(() => {});
+          return empty(413);
+        }
+        data.set(part.value, n);
+        n += part.value.byteLength;
+      }
+      msg = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data.subarray(0, n)));
     } catch {
       return empty(400);
     }

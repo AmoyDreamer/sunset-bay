@@ -1,6 +1,18 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, writeFileSync, mkdirSync, readFileSync, utimesSync } from 'node:fs';
+import { lstatSync, chmodSync, writeFileSync, mkdirSync, readFileSync, utimesSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+
+// Check both components before writing any ZIPs. Ignored build directories
+// may predate this checkout and must not redirect output outside it.
+export function releaseDirectory(root: string) {
+  let dir = root;
+  for (const part of ['artifacts', 'release']) {
+    dir = join(dir, part);
+    mkdirSync(dir, { recursive: true });
+    if (!lstatSync(dir).isDirectory()) throw new Error('Expected a local release directory');
+  }
+  return dir;
+}
 
 const builds = new Map([
   ['SunsetBay.html', 'tools/build/build.ts'],

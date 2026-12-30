@@ -5,13 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'vitest';
 import { localMerge, hostedChecks, reviewId } from '../../tools/checks/merge.ts';
-import {
-  confirmRemote,
-  keychainArgs,
-  mergeReader,
-  repository,
-  takeCredentials,
-} from '../../tools/checks/merge-access.ts';
+import { confirmRemote, keychainArgs, mergeReader, repository } from '../../tools/checks/merge-access.ts';
+import { takeCredentials } from '../../tools/release/github.ts';
 import { checkMergeRefs } from '../../tools/checks/check-history.ts';
 
 function setup(t: TestContext) {
@@ -397,7 +392,7 @@ test('all supported bearer credentials leave the environment before any subproce
     GITHUB_TOKEN: 'other',
     PATH: 'keep',
   };
-  assert.equal(takeCredentials(env), 'merge');
+  assert.deepEqual(takeCredentials(env), { merge: 'merge', release: 'release', billing: 'bill' });
   assert.deepEqual(env, { PATH: 'keep' });
 });
 

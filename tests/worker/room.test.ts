@@ -1,7 +1,7 @@
 import { applyD1Migrations } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, expect, test } from 'vitest';
-import { handle } from '../../apps/worker/worker.ts';
+import worker, { handle } from '../../apps/worker/worker.ts';
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, env.MIGRATIONS);
@@ -49,4 +49,25 @@ test('D1 keeps a stalled host through the grace period and rotates it exactly on
   const room = (await sync(guest, 22304)).room!;
   expect(room.host).toBe(guest.id);
   expect(room.players.map((p) => p.id)).toEqual([guest.id, host.id]);
+});
+
+test('workerd accepts UTF-8 names and rejects corrupt request bytes before admission', async () => {
+  const post = (body: Uint8Array) =>
+    worker.fetch(
+      new Request('https://game.test/api/room', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      }),
+      env,
+    );
+  const bytes = new TextEncoder().encode(JSON.stringify({ t: 'join', name: '北岬' }));
+  const ok = await post(bytes);
+  expect(ok.status).toBe(200);
+  const reply = await ok.json<{ room: { players: { name: string }[] } }>();
+  expect(reply.room.players[0]?.name).toBe('北岬');
+  bytes[bytes.findIndex((b) => b > 127)] = 255;
+  const invalid = await post(bytes);
+  expect(invalid.status).toBe(400);
+  expect(await invalid.text()).toBe('');
 });

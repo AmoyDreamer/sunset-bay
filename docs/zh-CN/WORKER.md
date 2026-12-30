@@ -23,7 +23,7 @@ node scripts/check-worker.mjs
 1. 选择支持 ES 模块 Worker 和 D1 绑定的平台。创建资源或部署前，先核对免费额度、支出上限和备份策略。本机自检不会创建或使用云端资源。
 2. 对独立空库按顺序执行 [0000_players.sql](../../drizzle/0000_players.sql)、[0001_city.sql](../../drizzle/0001_city.sql)、[0002_presence.sql](../../drizzle/0002_presence.sql)。已有数据库先备份并核对已执行的迁移，不能重复添加列。用 `PRAGMA table_info(bay_players)` 确认包含 `city`、`crew`、`direct`、`signals`、`main_thread`。
 3. 将自己的数据库绑定为 `DB`。只将 `dist/server/index.js` 配置为 ES 模块入口。它内嵌页面。其余文件留作本地操作和许可查阅，避免公开测试脚本或数据库配置。
-4. 在同一 HTTPS 站点上，把 `GET` 和 `HEAD` 请求的 `/`、`/index.html`、`/version.json`、`/favicon.ico`、`/robots.txt`、`/sitemap.xml` 以及 `POST /api/room` 交给同一个 Worker。代理应保留外部协议、主机、端口、`Origin`、`Content-Type`、`X-Bay` 和响应头 `X-Bay-Version` 和 `X-Bay-SHA256`。只有图标允许缓存 1 天。关闭代理的错误响应缓存，不记录请求体、邀请码或凭据。
+4. 在同一 HTTPS 站点上，把 `GET` 和 `HEAD` 请求的 `/`、`/index.html`、`/version.json`、`/favicon.ico`、`/robots.txt`、`/sitemap.xml` 以及 `POST /api/room` 交给同一个 Worker。代理应保留外部协议、主机、端口、`Origin`、`Content-Type`、`X-Bay` 和响应头 `X-Bay-Version` 和 `X-Bay-SHA256`。只有图标允许缓存 1 天。关闭代理的错误响应缓存，不记录请求体、邀请码或凭据。 请直接响应 `/api/room` 请求。游戏会拒绝该接口的重定向，发送房间请求时也不携带 Cookie。
 5. 用两个独立的浏览器会话打开站点。一方按 **L** 选「公网房间」，创建房间并复制邀请链接，核对协议、主机和端口与当前页面一致。另一方打开邀请链接，加入房间并点「准备就绪」。房主点「发起合作主线」。确认双方进入同一章节后依次离房。默认使用同源中继。可选的好友直连会使用外部 STUN，可能向对方暴露网络地址。
 6. 如有异常，先检查路径、运行时变量、绑定和迁移。回退到已验证的 Worker 前，先确认数据库兼容性并保留备份。恢复该版本的站点配置并沿用其验收流程。
 

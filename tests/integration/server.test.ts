@@ -256,12 +256,38 @@ test('HTTP only serves the game, WebSocket /ws validates origin and shares live 
   const host = '127.0.0.1:' + (server.address() as AddressInfo).port;
   const origin = 'http://' + host,
     endpoint = 'ws://' + host + '/ws';
-  assert.equal((await fetch(origin + '/')).status, 200);
+  const page = await fetch(origin + '/');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('cache-control'), 'no-store');
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(page.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+  assert.match(page.headers.get('permissions-policy') ?? '', /microphone=\(\)/);
   assert.equal((await fetch(origin + '/SunsetBay.html', { method: 'HEAD' })).status, 200);
   assert.equal((await fetch(origin + '/server.mjs')).status, 404);
   assert.equal((await fetch(origin + '/', { method: 'POST' })).status, 405);
   const stranger = new WebSocket(endpoint, { origin: 'http://example.invalid' });
   assert.match((await once(stranger, 'error'))[0].message, /403/);
+  // The standalone file targets the literal loopback URL. Opaque origins
+  // must not be accepted for other hosts, even with a loopback peer.
+  for (const headers of [
+    { Origin: 'null', Host: 'game.test' },
+    { Origin: '' },
+    { Origin: origin, 'Content-Length': '1' },
+  ]) {
+    const denied = new WebSocket(endpoint, { headers });
+    assert.match((await once(denied, 'error'))[0].message, /403/);
+  }
+  const localFile = new WebSocket(endpoint, { origin: 'null' });
+  await once(localFile, 'open');
+  const binaryClose = once(localFile, 'close');
+  localFile.send(Buffer.from('text only'));
+  assert.equal((await binaryClose)[0], 1003);
+  const oversized = new WebSocket(endpoint, { origin });
+  await once(oversized, 'open');
+  const sizeClose = once(oversized, 'close');
+  oversized.send('x'.repeat(10241));
+  assert.equal((await sizeClose)[0], 1009);
   const a = new WebSocket(endpoint, { origin });
   await once(a, 'open');
   const joined = once(a, 'message');

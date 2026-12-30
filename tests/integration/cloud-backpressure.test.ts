@@ -63,7 +63,7 @@ for (const [rtt, onset, firstGuest = 0] of [
           t: 'room',
           players: players.filter((_, index) => joinAt(index) <= served),
           time: served,
-          team: !firstGuest || served >= firstGuest + 9500 ? { chapter: 0, rev: 1 } : null,
+          team: !firstGuest || served >= firstGuest + 9500 ? { chapter: 0, gate: 0, rev: 1 } : null,
         },
       });
     });

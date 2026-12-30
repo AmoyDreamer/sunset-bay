@@ -27,7 +27,9 @@ case "$(basename "$0")" in
   *) exit 1 ;;
 esac
 HOOK
-  if [[ -L "$hooks/$hook" ]] || { [[ -e "$hooks/$hook" ]] && ! cmp -s "$hooks/$hook" "$stage/$hook"; }; then
+  if [[ ${1:-} == --check ]]; then [[ -f "$hooks/$hook" && -x "$hooks/$hook" ]] || exit 1; fi
+  if [[ -L "$hooks/$hook" || ( -e "$hooks/$hook" && ! -f "$hooks/$hook" ) ]] ||
+    { [[ -f "$hooks/$hook" ]] && ! cmp -s "$hooks/$hook" "$stage/$hook"; }; then
     echo 'Existing Git hook detected. No hooks were changed.' >&2
     exit 1
   fi
@@ -39,10 +41,10 @@ for dir in "$target" "$target/tools" "$target/tools/checks" "$target/assets"; do
 done
 printf '%s\n' '{"type":"module"}' > "$stage/package.json"
 if [[ ${1:-} == --check ]]; then
-  [[ -x "$hooks/pre-push" ]] && cmp -s "$stage/pre-push" "$hooks/pre-push" || exit 1
+  [[ -f "$target/package.json" && ! -L "$target/package.json" ]] || exit 1
   cmp -s "$stage/package.json" "$target/package.json"
   for file in tools/checks/check-{history,source,deployment}.ts assets/inventory.json; do
-    [[ ! -L "$target/$file" ]] && cmp -s "$root/$file" "$target/$file" || exit 1
+    [[ -f "$target/$file" && ! -L "$target/$file" ]] && cmp -s "$root/$file" "$target/$file" || exit 1
   done
   exit 0
 fi

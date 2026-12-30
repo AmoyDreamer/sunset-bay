@@ -5,16 +5,13 @@ import { join } from 'node:path';
 import { checkTag } from '../checks/check-history.ts';
 import { git, previous, save, source, verify } from './candidate.ts';
 import { drill } from './drill.ts';
-import { github } from './github.ts';
+import { github, takeCredentials } from './github.ts';
 import { origin, plan } from './quota.ts';
 import { publish } from './publish.ts';
 
 async function main() {
   const [mode, ...args] = process.argv.slice(2);
-  const token = process.env.BAY_RELEASE_TOKEN;
-  const billing = process.env.BAY_BILLING_TOKEN;
-  delete process.env.BAY_RELEASE_TOKEN;
-  delete process.env.BAY_BILLING_TOKEN;
+  const { release: token, billing } = takeCredentials(process.env);
   const root = process.cwd();
   if (mode === 'prepare' || mode === 'auto' || mode === 'local') {
     assert.ok(args.length <= (mode === 'local' ? 0 : 1), 'Expected at most one account review file');

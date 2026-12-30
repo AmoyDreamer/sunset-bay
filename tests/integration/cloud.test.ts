@@ -73,6 +73,40 @@ test('Cloud host, staging, four gates, mixed finish and forfeit, next round', as
   wait(5200);
   assert.equal((await send(a, 'sync', { p: sample(4, -300) })).room!.race!.rows[0]!.dnf, true);
 });
+test('a host leaving during race setup cannot start the race or receive the updated room', async () => {
+  const { host, guest, send } = await create();
+  await send(guest, 'ready', { value: true });
+  // The local adapter reads synchronously, then yields before committing the race.
+  const pending = send(host, 'start');
+  await send(host, 'leave');
+  const reply = await pending;
+  assert.equal(reply.expired, true);
+  assert.equal(reply.room, undefined);
+  const { room } = await send(guest);
+  assert.equal(room!.host, guest.id);
+  assert.equal(room!.race, null);
+  assert.equal(room!.players[0]!.ready, true);
+});
+
+test('race and co-op requests cannot carry host rights across a seat rotation', async () => {
+  for (const action of ['team', 'start']) {
+    const { host, guest, send, wait } = await create();
+    await send(guest, 'ready', { value: true });
+    const pending = send(host, action, { op: 'start' });
+    // A guest stays online and the original host rotates before the queued write.
+    wait(4500);
+    const keep = send(guest, 'sync', { presence: true });
+    wait(4000);
+    await send(host, 'sync', { presence: true });
+    await keep;
+    await pending;
+    const { room } = await send(guest);
+    assert.equal(room!.host, guest.id);
+    assert.equal(room!.race, null);
+    assert.equal(room!.team, null);
+  }
+});
+
 test('Cloud capacity, rejoin, inactivity, expiry and host handover', async () => {
   const { host, guest, send, wait, join, code } = await create();
   for (let i = 0; i < 4; i++) assert.ok(await join(code));
@@ -121,6 +155,67 @@ test('Cloud POST boundary validates format, length and origin', async () => {
   );
   const answer = await (await request('{"t":"join","name":"tester"}')).json();
   assert.equal(answer.room.players.length, 1);
+});
+
+test('the room boundary rejects unreadable bodies without forwarding partial input or diagnostics', async () => {
+  const db = database();
+  const post = (body: ReadableStream<Uint8Array>) => {
+    const init = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      duplex: 'half',
+      body,
+    };
+    return worker.fetch(new Request('https://game.invalid/api/room', init), { DB: db });
+  };
+  const bytes = new TextEncoder().encode('{"t":"join","name":"Guest","note":"?"}');
+  bytes[bytes.indexOf(63)] = 255;
+  const check = async (source: UnderlyingSource<Uint8Array>, status: number) => {
+    const res = await post(new ReadableStream(source));
+    assert.equal(res.status, status);
+    assert.equal(res.body, null);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  };
+  await check(
+    {
+      start(c) {
+        c.enqueue(bytes);
+        c.close();
+      },
+    },
+    400,
+  );
+  await check(
+    {
+      start(c) {
+        c.error(new Error('internal read'));
+      },
+    },
+    400,
+  );
+  await check(
+    {
+      start(c) {
+        c.enqueue(new Uint8Array(2201));
+      },
+      cancel() {
+        throw new Error('internal cancel');
+      },
+    },
+    413,
+  );
+  assert.deepEqual(db.prepare('SELECT * FROM bay_players').bind().all().results, []);
+});
+
+test('the Worker limits browser capabilities on static files and errors', async () => {
+  for (const path of ['/robots.txt', '/favicon.ico', '/missing']) {
+    const res = await worker.fetch(new Request('https://game.invalid' + path), { DB: database() });
+    assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+    assert.equal(
+      res.headers.get('content-security-policy'),
+      "base-uri 'none'; object-src 'none'; form-action 'none'",
+    );
+  }
 });
 
 test('Delayed motion cannot overwrite a newer position or resurrect an expired player', async () => {

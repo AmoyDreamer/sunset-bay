@@ -54,6 +54,10 @@ test('no standby traffic during play and at most five presence writes per stall'
   for (const { url, options } of requests) {
     assert.equal(url, 'https://game.invalid/api/room');
     assert.equal(options.redirect, 'error');
+    assert.equal(options.mode, 'same-origin');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'origin');
+    assert.equal(options.cache, 'no-store');
     assert.deepEqual(JSON.parse(String(options.body)), {
       t: 'sync',
       presence: true,
