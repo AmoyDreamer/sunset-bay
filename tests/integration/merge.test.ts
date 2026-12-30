@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'vitest';
 import { localMerge, hostedChecks, reviewId } from '../../tools/checks/merge.ts';
 import { confirmRemote, keychainArgs, mergeReader, repository } from '../../tools/checks/merge-access.ts';
+import { evidence } from '../../tools/release/candidate.ts';
 import { takeCredentials } from '../../tools/release/github.ts';
 import { checkMergeRefs } from '../../tools/checks/check-history.ts';
 
@@ -503,4 +504,40 @@ test('baseline verification accepts historical CI on main while candidate verifi
   );
   assert.deepEqual(await hostedChecks(plan, 'demo/game', read, true, true), [identity.email, identity.email]);
   await assert.rejects(hostedChecks(plan, 'demo/game', read, true), /Unexpected hosted run/);
+});
+
+test('reuse requires a current review, matching inputs and exclusive access before merging', async (t) => {
+  const { flow, cwd, base, head, tree, remoteMain, git, suite } = setup(t);
+  const id = reviewId(flow.prepare());
+  const proof = {
+    reused: true as const,
+    head,
+    tree,
+    tests: evidence(suite(), tree),
+    completed: Date.now(),
+    refreshSHA256: 'e'.repeat(64),
+  };
+  const never = () => assert.fail('unexpected Docker call');
+  await assert.rejects(flow.apply('0'.repeat(64), never, 'local'), /approval missing/);
+  const lock = join(cwd, '.git', 'bay-merge.lock');
+  mkdirSync(lock);
+  await assert.rejects(flow.apply(id, never), /EEXIST/);
+  rmSync(lock, { recursive: true });
+  for (const mismatch of [{ head: base }, { tree: base }]) {
+    await assert.rejects(
+      flow.apply(id, async () => ({ ...proof, ...mismatch })),
+      /Wrong verified inputs/,
+    );
+  }
+  await assert.rejects(
+    flow.apply(id, async () => ({ ...proof, completed: 1 }), 'local'),
+    /expired/,
+  );
+  assert.equal(git('rev-parse', 'main'), base);
+  const receipt = await flow.apply(id, async () => proof);
+  assert.equal((await flow.verify(receipt)).head, head);
+  const saved = JSON.parse(readFileSync(join(cwd, '.git', 'bay-merge-' + receipt + '.json'), 'utf8'));
+  assert.deepEqual(saved.reuse, { completed: proof.completed, refreshSHA256: proof.refreshSHA256 });
+  assert.deepEqual(saved.tests, proof.tests);
+  assert.equal(remoteMain(), base);
 });

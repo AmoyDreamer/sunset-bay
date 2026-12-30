@@ -20,6 +20,13 @@ scan=(gitleaks --ignore-gitleaks-allow --redact=100 --no-banner)
 npm ci --ignore-scripts --no-audit
 npm audit --audit-level=moderate
 
+# The host has authenticated a full run for this exact tree. History and
+# advisory data can change without changing the tree, so always check both.
+if [[ $2 == refresh ]]; then
+  echo "Fresh checks passed for $(git rev-parse --verify HEAD)"
+  exit 0
+fi
+
 if [[ $2 == software ]]; then
   npm run cloud
   npm run test:software

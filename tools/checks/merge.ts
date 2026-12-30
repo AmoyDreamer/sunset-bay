@@ -1,8 +1,8 @@
 // Trusted maintainer checkouts only. A review id identifies the exact diff,
 // a receipt records a completed suite. Neither is a reusable push credential.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { inWindow, verifyDocker } from './ci-proof.ts';
 import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -268,7 +268,7 @@ export function localMerge(cwd: string, expectedRoot?: string) {
 
   async function apply(
     id: string,
-    docker: (head: string) => Buffer | Promise<Buffer>,
+    docker: (head: string) => Buffer | ReturnType<typeof verifyDocker>,
     target?: string,
     read?: Request,
   ) {
@@ -279,9 +279,14 @@ export function localMerge(cwd: string, expectedRoot?: string) {
       const { base, head, tree, branch } = plan;
       assert.ok(hash.test(id) && reviewId(plan) === id, 'Review changed or approval missing');
       if (target) await remote(plan, target, false, read);
-      const transcript = await docker(head);
-      assert.ok(transcript.toString().includes('Tested commit ' + head + '\n'), 'Docker commit mismatch');
-      const tests = evidence(transcript, tree);
+      const result = await docker(head);
+      const reuse = Buffer.isBuffer(result) ? undefined : result;
+      if (Buffer.isBuffer(result)) {
+        assert.ok(result.toString().includes('Tested commit ' + head + '\n'), 'Docker commit mismatch');
+      } else {
+        assert.ok(result.reused && result.head === head && result.tree === tree, 'Wrong verified inputs');
+      }
+      const tests = Buffer.isBuffer(result) ? evidence(result, tree) : result.tests;
       assert.deepEqual(prepare(), plan, 'Review changed during verification');
       if (target) {
         await remote(plan, target, false, read);
@@ -293,6 +298,7 @@ export function localMerge(cwd: string, expectedRoot?: string) {
           'Checkout changed before push',
         );
       }
+      if (reuse) assert.ok(inWindow(reuse.completed), 'CI record expired before merge');
       const raw =
         JSON.stringify(
           {
@@ -300,6 +306,7 @@ export function localMerge(cwd: string, expectedRoot?: string) {
             plan,
             review: id,
             tests,
+            ...(reuse && { reuse: { completed: reuse.completed, refreshSHA256: reuse.refreshSHA256 } }),
             suite: 'verify:full',
             target: target ?? null,
             time: new Date().toISOString(),
@@ -395,24 +402,6 @@ export function localMerge(cwd: string, expectedRoot?: string) {
   return { prepare, describe, apply, verify, recover, doctor, githubRepo, checkTools, receiptData };
 }
 
-async function fullDocker(head: string) {
-  console.log('Running full local Docker CI at ' + head);
-  const worker = spawn('bash', ['tools/ci/docker.sh', head], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const chunks: Buffer[] = [];
-  let size = 0;
-  worker.stdout.on('data', (chunk: Buffer) => {
-    size += chunk.length;
-    if (size > 32 * 1024 * 1024) worker.kill();
-    else {
-      chunks.push(chunk);
-      process.stdout.write(chunk);
-    }
-  });
-  const [code] = await once(worker, 'close');
-  assert.ok(code === 0 && size <= 32 * 1024 * 1024, 'Full Docker CI failed');
-  return Buffer.concat(chunks);
-}
-
 async function cli() {
   const [mode, ...args] = process.argv.slice(2);
   const { merge: token } = takeCredentials(process.env);
@@ -472,7 +461,12 @@ async function cli() {
   }
   assert.ok(hash.test(approval), 'Missing or invalid review approval');
   const read = reader(target);
-  const receipt = await flow.apply(approval, fullDocker, target, read);
+  const receipt = await flow.apply(
+    approval,
+    (head) => verifyDocker(process.cwd(), [head], head),
+    target,
+    read,
+  );
   if (safe) await flow.verify(receipt, read);
   console.log(target ? 'Verified origin and fast-forwarded local main.' : 'Fast-forwarded local main only.');
   console.log('Recheck with npm run merge:verify -- ' + receipt);

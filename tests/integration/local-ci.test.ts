@@ -20,9 +20,15 @@ test('Docker runs every main-branch npm check in order, with the same job timeou
   assert.ok(guest.includes('git . --log-opts="HEAD --full-history -m"'));
   assert.ok(guest.includes('dir ../source'));
   assert.ok(guest.includes('dir artifacts/release --max-archive-depth 3'));
+  const refresh = guest.indexOf('if [[ $2 == refresh ]]');
+  for (const command of [...preflight, 'git . --log-opts', 'dir ../source', 'npm ci', 'npm audit']) {
+    assert.ok(guest.indexOf(command!) >= 0 && guest.indexOf(command!) < refresh);
+  }
+  assert.ok(refresh < guest.indexOf('npm run verify:full'));
+  assert.ok(read('tools/ci/docker.sh').includes('exec node tools/checks/ci-proof.ts'));
   const timeout = workflow.match(/timeout-minutes: (\d+)/)![1];
-  assert.ok(read('tools/ci/docker.sh').includes(' ' + timeout + 'm bash verify.sh'));
-  for (const file of ['docker.sh', 'verify.sh']) {
+  assert.ok(read('tools/ci/container.sh').includes(' ' + timeout + 'm bash verify.sh'));
+  for (const file of ['docker.sh', 'container.sh', 'verify.sh']) {
     const parsed = spawnSync('bash', ['-n'], { input: read('tools/ci/' + file), encoding: 'utf8' });
     assert.equal(parsed.status, 0, parsed.stderr);
   }
@@ -62,19 +68,21 @@ docker() {
         buildx) echo 'Driver: docker' ;;
         build) cat >/dev/null; echo test > "$5" ;;
         info) echo aarch64 ;;
+        image) echo '["sha256:abc"] {"Env":[]} linux/arm64' ;;
         run) cat >/dev/null; echo "container ran $*"; return 91 ;;
       esac ;;
   esac
 }
 `;
-  const run = (endpoint: string, platform = '', root = '') =>
-    spawnSync('bash', ['-c', stub + read('tools/ci/docker.sh'), 'docker.sh', 'HEAD'], {
+  const run = (endpoint: string, platform = '', root = '', record = '') =>
+    spawnSync('bash', ['-c', stub + read('tools/ci/container.sh'), 'docker.sh', 'HEAD'], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
         ENDPOINT: endpoint,
         DOCKER_DEFAULT_PLATFORM: platform,
         BAY_HISTORY_ROOT: root,
+        BAY_CI_REUSE: record,
       },
     });
   const remote = run('ssh://ci.invalid');
@@ -88,7 +96,12 @@ docker() {
   assert.match(local.stdout, /container ran/);
   assert.equal(local.status, 91);
   assert.doesNotMatch(local.stdout, /--ulimit/);
-  const emulated = run('unix:///var/run/docker.sock', 'linux/amd64');
+  const record = local.stdout.match(/^CI runtime ([a-f0-9]{64})$/m)![1]!;
+  assert.match(local.stdout, /verify HEAD full/);
+  const matched = run('unix:///var/run/docker.sock', '', '', record);
+  assert.match(matched.stdout, /verify HEAD refresh/);
+  const emulated = run('unix:///var/run/docker.sock', 'linux/amd64', '', record);
+  assert.match(emulated.stdout, /verify HEAD full/);
   assert.match(emulated.stdout, /--memory=8g .*--ulimit stack=-1:-1/);
   assert.equal(emulated.status, 91);
 });

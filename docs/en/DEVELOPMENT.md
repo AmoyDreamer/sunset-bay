@@ -63,7 +63,7 @@ Vitest allows 60 seconds of wall time for each full driving route in `city.test.
 
 ## Run CI locally with Docker
 
-Run targeted tests while editing. Run a full local check before pushing. Hosted acceptance through [GitHub Actions](../../.github/workflows/ci.yml) requires separate authorization. The local command uses no Actions minutes and cannot update a GitHub check. It neither publishes a release nor deploys the game.
+Run targeted tests while editing. Require a passing full local check before pushing. Private merges can [reuse a local CI result](#reuse-a-local-ci-result). Hosted acceptance through [GitHub Actions](../../.github/workflows/ci.yml) requires separate authorization. The local command uses no Actions minutes and cannot update a GitHub check. It neither publishes a release nor deploys the game.
 
 Use a full Git checkout, Bash, tar, npm and a running local Docker Engine with Buildx on Linux, macOS or WSL. Select a Unix socket context with its built-in builder and unset `DOCKER_HOST`. The first build needs network access for public tools and Chromium. Every run installs and audits the locked npm dependencies. You do not need a local browser, project dependencies or a GitHub token.
 
@@ -98,13 +98,28 @@ During private preparation, use a trusted clone and a dedicated topic branch. Gi
 
 1. Inspect unfamiliar changes to scripts, dependencies and CI before running any project commands. Fetch the intended base with `git fetch --no-tags origin main`. Local `main` and `origin/main` must match. Leave the topic checked out and clean. No other worktree may have the main branch checked out.
 2. Run `npm run review:prepare` (alias `npm run merge:prepare`). It runs the identity and history checks available through `npm run privacy:check`, checks fast-forward ancestry and whitespace, then prints the scope and a review ID. Review the printed commit range locally, including intermediate changes, tests, generated files and migration or compatibility risks. Ask for a second review when appropriate. Record findings privately. The ID binds the base, head, tree, branch and origin. It cannot prove a person reviewed the diff.
-3. Run `npm run merge:local` and enter the full ID after review. For noninteractive use, pass the reviewed ID as shown below. The command runs full Docker CI for that commit, checks the test results and tree, then checks the branch again. It advances the free local main ref only if the old commit still matches. The topic stays checked out. The default makes no GitHub request.
+3. Run `npm run merge:local` and enter the full ID after review. For noninteractive use, pass the reviewed ID as shown below. The command verifies the full CI result against the candidate tree, running the suite if necessary, then checks the branch again. It advances the free local main ref only if the old commit still matches. The topic stays checked out. The default makes no GitHub request.
 4. Keep the printed receipt digest separately. Use the second command below to verify the receipt, the main tip and the history of locally visible refs. Replace the shell variables with the values from the respective steps.
 
 ```sh
 npm run merge:local -- "$REVIEW_ID"
 npm run merge:verify -- "$RECEIPT"
 ```
+
+### Reuse a local CI result
+
+During private preparation, both `npm run merge:local` and `npm run merge:safe` automatically check the most recent full Docker run. Choose one way to test on the topic branch.
+
+- **Before committing**, run `npm run ci:docker`. Commit exactly the tested files and modes in one commit whose only parent is the original `HEAD`. Even a documentation edit changes the tree.
+- **After committing**, run `npm run ci:docker -- HEAD` in a clean checkout. Keep that commit unchanged. Amending it changes its identity even if the tree still matches.
+
+Both commands always run the full suite. Starting a new full run invalidates the previous result, even if the new run fails. The software-only check cannot create or refresh a record. A failure invalidates the previous result. A release export with `--export` invalidates the record and runs its own full suite without issuing a new record for merging.
+
+Safe merge 2.1 can reuse a passing result for up to 24 hours without extending its lifetime. The first successful reuse binds a tested patch to that exact commit. Use the same trusted clone on the same machine and keep the topic branch, local `main` baseline and `origin` unchanged. With a valid review, the tool runs the full suite automatically if the record is missing, damaged or expired, or if the tree, Docker image, platform or verification policy differs.
+
+Even on reuse, the merge requires a clean checkout and a current review. Docker rechecks Git history, scans for secrets with Gitleaks and runs `npm audit` against current advisories. Check failures stop the merge. Reuse never grants push approval or satisfies required hosted checks.
+
+Keep the verification record `bay-ci.json` and its authentication key `bay-ci.key` in Git’s private directory. Neither goes into the container. Never share or import either file. Anyone who controls the local account can also replace both files. If you doubt the machine’s integrity, verify again in a trusted environment.
 
 ### Optional remote update
 
@@ -116,13 +131,13 @@ npm run merge:verify -- "$RECEIPT"
 
 With explicit push approval run `npm run merge:safe`, review the displayed destination and commits, then enter the full review ID. Press Enter without an ID to cancel. An authorized noninteractive invocation can use `npm run merge:safe -- "$REVIEW_ID"`. The older `npm run merge:local -- "$REVIEW_ID" --push OWNER/REPO` remains available. The API client only reads the named repository. Git uses its own push credential.
 
-The tool requires a private repository, unprotected `main`, no open pull requests and only the unchanged, active `ci.yml` workflow. It verifies the base and topic before and after full Docker CI. The pre-push hook checks both old tips. A single `git push --atomic` creates the topic and fast-forwards main without tags. It checks both remote tips, the tree, both raw attribution addresses, PR state, workflow and candidate runs immediately and again after 30 seconds before advancing local main. The safe command also verifies the receipt. Later events and external integrations remain possible. Never bypass required checks.
+The tool requires a private repository, unprotected `main`, no open pull requests and only the unchanged, active `ci.yml` workflow. It verifies the base and topic before and after Docker checks, including when it reuses a result. The pre-push hook checks both old tips. A single `git push --atomic` creates the topic and fast-forwards main without tags. It checks both remote tips, the tree, both raw attribution addresses, PR state, workflow and candidate runs immediately and again after 30 seconds before advancing local main. The safe command also verifies the receipt. Later events and external integrations remain possible. Never bypass required checks.
 
-For zero hosted activity use a disposable clone whose sole origin is the absolute path to a local bare repository. Set local and tracking main to the same base, install the hooks, review the clone's own ID and run `npm run merge:safe -- --rehearsal "$REVIEW_ID"`. This exercises the real Docker suite and atomic Git transport without calling GitHub or Keychain. It rejects GitHub origins. Run `npm test -- tests/integration/merge.test.ts tests/integration/history.test.ts` for isolated regression tests with synthetic credentials and simulated service responses.
+For zero hosted activity use a disposable clone whose sole origin is the absolute path to a local bare repository. Set local and tracking main to the same base, install the hooks, review the clone's own ID and run `npm run merge:safe -- --rehearsal "$REVIEW_ID"`. This exercises Docker checks and atomic Git transport without calling GitHub or Keychain. It rejects GitHub origins. Run `npm test -- tests/integration/merge.test.ts tests/integration/history.test.ts` for isolated regression tests with synthetic credentials and simulated service responses.
 
 ### Recovery
 
-After Docker passes, save the receipt digest printed before the push. Its file in the Git common directory proves neither push success nor permission to retry. If interrupted, check the active processes before removing a stale `bay-merge.lock` directory. Inspect both tips with `git ls-remote --heads origin` and run `npm run merge:verify -- "$RECEIPT"` for a read-only check.
+If Keychain access times out before the push, resolve the prompt and confirm authorization before trying again. An eligible local result can still be reused. After Docker checks pass, save the merge receipt digest printed before the push. Its file in the Git common directory proves neither push success nor permission to retry. Full local runs and merges share `bay-merge.lock`. After an interruption, check that no verification or merge is still running before removing a stale lock directory. Inspect both tips with `git ls-remote --heads origin` and run `npm run merge:verify -- "$RECEIPT"` for a read-only check.
 
 If both remote tips match the receipt but local main still points to the base, stay on the clean reviewed topic and run `npm run merge:recover -- "$RECEIPT"`. Recovery repeats the checks, refreshes the tracking ref when necessary and can only fast-forward local main. It never pushes. If either tip differs, the receipt changed, a hosted run appeared or the base moved, stop and investigate. Obtain a fresh review and authorization before any new attempt. Never force or automatically repeat a push.
 

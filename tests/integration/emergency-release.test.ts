@@ -248,7 +248,7 @@ test('a rollback uses the independently pinned old inventory and leaves the arch
 test('a failed verifier cannot emit export data even when tee succeeds', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'bay-export-fail-'));
   t.onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
-  const launcher = readFileSync(new URL('../../tools/ci/docker.sh', import.meta.url), 'utf8');
+  const launcher = readFileSync(new URL('../../tools/ci/container.sh', import.meta.url), 'utf8');
   const shell = launcher.split("bash -ec '")[1]!.split("\n    '")[0]!;
   writeFileSync(join(dir, 'verify.sh'), 'echo failure; exit 37\n');
   const result = spawnSync(
