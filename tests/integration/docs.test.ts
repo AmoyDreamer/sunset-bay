@@ -26,6 +26,27 @@ test('all published documentation pairs match and CI runs the read-only check', 
   assert.doesNotMatch(yaml, /npm run docs:sync/);
 });
 
+test('both PR templates separate contributor checks from the post-merge audit', () => {
+  for (const [path, locale, heading] of [
+    [pr, 'en', 'Maintainers only'],
+    [prZh, 'zh-CN', '仅供维护者'],
+  ] as const) {
+    const template = readFileSync(new URL(path, root), 'utf8');
+    const [contributor = '', maintainer] = template.split('## ' + heading + '\n');
+    assert.match(contributor, /^- \[ \] .*npm run check:identity/m);
+    assert.match(contributor, /^- \[ \] .*npm run check:history/m);
+    assert.doesNotMatch(contributor, /check:pulls/);
+    const guide = 'docs/' + locale + '/OPEN_SOURCE.md';
+    assert.ok(maintainer && maintainer.includes(guide), 'Missing maintainer guide in ' + path);
+    assert.doesNotMatch(maintainer, /^- \[ \]/m);
+    assert.match(maintainer, /gh api --paginate --slurp.*npm run check:pulls/);
+    assert.match(
+      readFileSync(new URL(guide, root), 'utf8'),
+      /gh api --paginate --slurp .*\| npm run check:pulls/,
+    );
+  }
+});
+
 // Comparing translations alone cannot catch the same mistake in both guides.
 // Read the structured entries, leaving the surrounding prose free to change.
 function guide(locale: string, name: string) {

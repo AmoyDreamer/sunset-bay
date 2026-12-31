@@ -10,12 +10,47 @@ import { test } from 'vitest';
 const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
+function pinnedActions(source: string) {
+  const names: string[] = [];
+  // Require one block-style uses key per line, with or without a leading list marker.
+  for (const [index, line] of source.split('\n').entries()) {
+    if (!/^[^#]*\buses['"]?\s*:/.test(line)) continue;
+    const pin = /^\s*(?:-\s+)?uses\s*:\s+(['"]?)(actions\/[\w-]+)@[a-f0-9]{40}\1(?:\s+#.*)?\s*$/.exec(line);
+    assert.ok(pin, 'Expected an actions/ reference pinned to a full commit SHA at line ' + (index + 1));
+    names.push(pin[2]!);
+  }
+  return names;
+}
+
+test('all reviewed actions use full commit SHAs, including steps with a name or condition', () => {
+  assert.deepEqual(pinnedActions(workflow).sort(), [
+    'actions/checkout',
+    'actions/download-artifact',
+    'actions/setup-node',
+    'actions/upload-artifact',
+  ]);
+});
+
+test('quoted pins and version comments work without counting commented-out steps', () => {
+  const ref = 'actions/checkout@' + 'a'.repeat(40);
+  assert.deepEqual(pinnedActions('# - uses: actions/checkout@main\n  uses: "' + ref + '" # v7'), [
+    'actions/checkout',
+  ]);
+});
+
+test('a tag, branch, truncated or malformed SHA cannot replace a workflow pin', () => {
+  for (const ref of ['v7', 'main', 'a'.repeat(7), 'a'.repeat(41), 'g'.repeat(40), '']) {
+    const changed = workflow.replace(/actions\/upload-artifact@\w+/, 'actions/upload-artifact@' + ref);
+    assert.throws(() => pinnedActions(changed), /full commit SHA/);
+  }
+  for (const line of ['- uses: actions/checkout@main', '  uses: other/checkout@' + 'a'.repeat(40), '  uses:'])
+    assert.throws(() => pinnedActions(line), /full commit SHA/);
+});
+
 test('normal checks stay read-only and publishing requires a verified new tag', () => {
   const [verify, release] = workflow.split('\n  release:\n');
   assert.ok(verify!.includes('permissions:\n  contents: read') && !verify!.includes('contents: write'));
   assert.ok(verify!.includes('persist-credentials: false') && verify!.includes('fetch-depth: 0'));
-  for (const step of workflow.matchAll(/- uses: (\S+)/g))
-    assert.match(step[1]!, /^actions\/[\w-]+@[a-f0-9]{40}$/);
   for (const job of [verify, release])
     assert.ok(
       job!.includes(
