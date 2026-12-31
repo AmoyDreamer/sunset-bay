@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { filterShaders } from '../../vite.config.ts';
 import { checkIndexEntry, checkLock, checkMedia } from '../../tools/checks/check-source.ts';
-import { checkNotice, notices } from '../../tools/checks/notices.ts';
+import { assetAttribution, checkNotice, notices } from '../../tools/checks/notices.ts';
 import { checkText } from '../../tools/checks/check-deployment.ts';
 
 const read = (name: string) => readFileSync(new URL('../../' + name, import.meta.url), 'utf8');
@@ -96,17 +96,46 @@ test('notice checks cover full license text, the reviewed media and the exact di
   checkNotice(read('THIRD_PARTY.txt'), all);
   for (const name of ['three', '@fontsource/barlow-condensed', 'ws']) {
     const license = read('node_modules/' + name + '/LICENSE').trim();
-    assert.ok(all.includes(license));
+    assert.equal(all.split(license).length, 2, 'Expected one license for ' + name);
     assert.equal(browser.includes(license), name !== 'ws');
     assert.throws(() => checkNotice(all.replace(license, ''), all));
   }
   assert.ok(browser.includes(read('LICENSE').trim()));
-  assert.ok(all.includes(read('assets/CREDITS.md').trim()));
-  assert.ok(all.includes(read('assets/CREDITS.zh-CN.md').trim()));
-  for (const name of ['Sergej Majboroda', 'Jarod Guest', 'Rob Tuytel', 'CC0 1.0'])
-    assert.ok(browser.includes(name));
   checkMedia();
   assert.throws(() => checkMedia(() => Buffer.from('unreviewed image')));
+});
+
+test('the inventory and offline page share one attribution without localized guides or navigation', () => {
+  const { all, browser, lan } = notices();
+  const english = read('assets/CREDITS.md');
+  const chinese = read('assets/CREDITS.zh-CN.md');
+  const credit = assetAttribution(english, chinese);
+  // Reviewed against the asset names, creators, source URLs and CC0 notice.
+  assert.equal(
+    createHash('sha256').update(credit).digest('hex'),
+    '35525be20c08ca5a0ddb9acfd9665afb97a77da39951ac7025037d10648c4893',
+  );
+  assert.ok(all.endsWith(lan + '\n\n' + credit + '\n'));
+  for (const output of [all, browser]) {
+    assert.doesNotMatch(output, /CREDITS(?:\.zh-CN)?\.md/);
+    for (const guide of [english, chinese]) assert.ok(!output.includes(guide.split('\n---\n')[1]!.trim()));
+    assert.ok(output.endsWith(credit + '\n'));
+    for (const line of credit.split('\n').filter(Boolean)) assert.equal(output.split(line).length, 2);
+  }
+  assert.ok(!lan.includes(credit));
+  for (const replacement of ['', credit + '\n\n' + credit])
+    assert.throws(() => checkNotice(all.replace(credit, replacement), all), /License text mismatch/);
+});
+
+test('asset guides may differ in prose but must agree on complete credits', () => {
+  const english = read('assets/CREDITS.md');
+  const chinese = read('assets/CREDITS.zh-CN.md');
+  const credit = assetAttribution(english, chinese);
+  assert.equal(assetAttribution(english + '\nMore details.', chinese), credit);
+  assert.throws(() => assetAttribution(english, chinese.replace('Rob Tuytel', '')), /differs/);
+  assert.throws(() => assetAttribution(english.replace('CC0 1.0', ''), chinese), /Missing/);
+  assert.throws(() => assetAttribution(english, chinese.replace('\n---\n', '')), /Missing/);
+  assert.throws(() => assetAttribution(english.replace(/\n---\n[\s\S]*/, '\n---\n  '), chinese), /Missing/);
 });
 
 test('embedded licenses match independently reviewed originals and reach the correct distributions', () => {
@@ -122,7 +151,7 @@ test('embedded licenses match independently reviewed originals and reach the cor
   ] as const) {
     const text = read('licenses/' + name + '.txt').trimEnd();
     assert.equal(createHash('sha256').update(text).digest('hex'), expected);
-    assert.ok(all.includes(text), 'Missing embedded license for ' + name);
+    assert.equal(all.split(text).length, 2, 'Expected one embedded license for ' + name);
     assert.equal(browser.includes(text), name !== 'async-limiter');
     assert.equal(lan.includes(text), name === 'async-limiter');
     for (const edited of [text.replace(/^[ ]*Copyright.*$/m, ''), text.slice(0, -20)]) {

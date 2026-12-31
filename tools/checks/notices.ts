@@ -4,6 +4,19 @@ import { checkMedia } from './check-source.ts';
 const root = new URL('../../', import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, root), 'utf8').trimEnd();
 
+// Each guide starts with a title, a language switch and shared credits above the rule.
+export function assetAttribution(english: string, chinese: string) {
+  function extract(guide: string) {
+    const [header = '', body] = guide.split('\n---\n', 2);
+    const credit = header.split('\n\n').slice(2).join('\n\n').trim();
+    if (!body?.trim() || !credit.includes('CC0 1.0')) throw new Error('Missing texture attribution or guide');
+    return credit;
+  }
+  const shared = extract(english);
+  if (shared !== extract(chinese)) throw new Error('Texture attribution differs between languages');
+  return shared;
+}
+
 export function notices() {
   function notice(name: string) {
     const path = 'node_modules/' + name;
@@ -27,17 +40,10 @@ export function notices() {
     notice('@fontsource/barlow-condensed'),
   ];
   const lan = [notice('ws'), limiter].join('\n\n');
-  const credits = read('assets/CREDITS.md');
-  // Include the shared attribution above the Markdown separator in both locales.
-  const [header = '', notes] = credits.split('\n---\n');
-  const attribution = header.split('\n\n').slice(2).join('\n\n');
-  const chinese = read('assets/CREDITS.zh-CN.md');
-  if (chinese.split('\n---\n')[0]!.split('\n\n').slice(2).join('\n\n') !== attribution)
-    throw new Error('Texture attribution differs between languages');
-  if (!notes || !attribution.includes('CC0 1.0')) throw new Error('Missing texture attribution');
-  const browser = [read('LICENSE'), ...client, attribution.trim()].join('\n\n') + '\n';
+  const attribution = assetAttribution(read('assets/CREDITS.md'), read('assets/CREDITS.zh-CN.md'));
+  const browser = [read('LICENSE'), ...client, attribution].join('\n\n') + '\n';
   if (/<\/script/i.test(browser)) throw new Error('Invalid inline license text');
-  return { browser, lan, all: [...client, lan, credits, chinese].join('\n\n') + '\n' };
+  return { browser, lan, all: [...client, lan, attribution].join('\n\n') + '\n' };
 }
 
 export function checkNotice(actual: string, expected: string) {
@@ -47,8 +53,8 @@ export function checkNotice(actual: string, expected: string) {
 
 if (import.meta.main) {
   const { all } = notices();
+  checkMedia();
   if (process.argv.includes('--write')) writeFileSync(new URL('THIRD_PARTY.txt', root), all);
   checkNotice(readFileSync(new URL('THIRD_PARTY.txt', root), 'utf8'), all);
-  checkMedia();
   console.log('Dependency notices and reviewed media match.');
 }
