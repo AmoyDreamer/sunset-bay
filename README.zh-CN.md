@@ -12,7 +12,7 @@
 
 **剧情精选** · 是谁总打电话到鹈鹕酒店，问门口的灯还亮不亮？在[《留灯》](docs/zh-CN/PLAY.md#留灯)中，循着录音追查到北岬货港。回到酒店后，先预览回信或门廊灯号，再确认选择。下次到前台，看看夜班的人怎么答复你。这个支线故事可以跳过，联机时会暂停。
 
-**1.0.0 正在筹备中。** [版本记录](CHANGELOG.zh-CN.md)列出了本次发行包含的功能。
+**[下载 v1.0.0](https://github.com/AmoyDreamer/sunset-bay/releases/tag/v1.0.0)** · 首个开源正式版。单人游玩只需下载 `SunsetBay.html`。局域网和自建联机服务各有独立压缩包，详见[发行说明与文件校验](CHANGELOG.zh-CN.md)。
 
 ## 直接试玩
 
@@ -56,7 +56,7 @@ npm start
 | 修改网络协议与房间       | [协议](modules/protocol/protocol.ts)、[局域网服务](apps/lan/server.ts)、[Worker](apps/worker/worker.ts)、[迁移](drizzle/0000_players.sql) | `npm test -- tests/integration/server.test.ts tests/integration/cloud.test.ts`                                     |
 | 检查完整提交             | [Agent 指南](AGENTS.md)、[开发文档](docs/zh-CN/DEVELOPMENT.md)、[贡献指南](CONTRIBUTING.zh-CN.md)                                         | `npm run verify`                                                                                                   |
 
-[架构文档](docs/zh-CN/ARCHITECTURE.md)说明模拟、渲染、房间状态和传输层如何协作。[验收指南](docs/zh-CN/VALIDATION.md)介绍玩法、性能和联机的检查方法。启用 [GitHub Actions](.github/workflows/ci.yml) 后，向 main 提交 PR 或推送代码时，工作流还会回放模拟网络故障、验证离线游戏、验证中英文玩家能加入同一房间并打包。工作流检查提交历史、署名邮箱、敏感内容、许可和部署地址。该工作流仅在新推送的正式版本标签通过验证后创建 GitHub Release，站点由各自的运营者[独立更新](docs/zh-CN/RELEASING.md)。
+[架构文档](docs/zh-CN/ARCHITECTURE.md)说明模拟、渲染、房间状态和传输层如何协作。[验收指南](docs/zh-CN/VALIDATION.md)介绍玩法、性能和联机的检查方法。[GitHub Actions](.github/workflows/ci.yml) 会检查提交历史、署名邮箱、敏感信息、许可和部署地址，并回放网络故障、验证离线游戏与双语联机、生成并测试发行包。合并请求须与 `main` 保持同步，并通过 `verify` 检查。只有新建的正式版本标签通过验证后，工作流才会创建发行版。站点由运营者[独立更新](docs/zh-CN/RELEASING.md)。
 
 ## 许可
 

@@ -12,7 +12,7 @@ Seven years after the ferry Egret ran aground in a typhoon, the Pelican Hotel ca
 
 **Story spotlight** · Who keeps calling the Pelican Hotel to ask about the light? In [Leave a Light On](docs/en/PLAY.md#leave-a-light-on), follow the recordings to North Cape Docks. Back at the hotel, preview a message or a signal from the porch light. Confirm your choice and visit the desk again to see how the night shift answers. This optional story pauses in multiplayer.
 
-**Version 1.0.0 is in preparation.** See the [changelog](CHANGELOG.md) for the features included in this release.
+**[Download v1.0.0](https://github.com/AmoyDreamer/sunset-bay/releases/tag/v1.0.0)** · First open-source release. For solo play, download just `SunsetBay.html`. Separate archives are available for LAN play and self-hosting. See the [release notes and checksum instructions](CHANGELOG.md).
 
 ## Play now
 
@@ -56,7 +56,7 @@ With the local server running, press **L** and select **LAN server** in two wind
 | Change room behavior or the protocol             | [Protocol](modules/protocol/protocol.ts), [LAN server](apps/lan/server.ts), [Worker](apps/worker/worker.ts), [Migrations](drizzle/0000_players.sql) | `npm test -- tests/integration/server.test.ts tests/integration/cloud.test.ts`                                     |
 | Check the whole change                           | [Agent instructions](AGENTS.md), [Development](docs/en/DEVELOPMENT.md), [Contributing](CONTRIBUTING.md)                                             | `npm run verify`                                                                                                   |
 
-[Architecture](docs/en/ARCHITECTURE.md) explains how simulation, rendering, rooms and transports work together. The [validation guide](docs/en/VALIDATION.md) covers gameplay, performance and multiplayer checks. When enabled, [GitHub Actions](.github/workflows/ci.yml) runs on pull requests targeting main and pushes to main. It also replays simulated network failures, tests offline play, tests two players in different languages in the same room and builds the packages. It checks Git history, author emails, sensitive data, licenses and deployment addresses. The workflow publishes only on new verified tags. Operators [update their own sites](docs/en/RELEASING.md) separately.
+[Architecture](docs/en/ARCHITECTURE.md) explains how simulation, rendering, rooms and transports work together. The [validation guide](docs/en/VALIDATION.md) covers gameplay, performance and multiplayer checks. [GitHub Actions](.github/workflows/ci.yml) checks Git history, commit emails, sensitive data, licenses and deployment addresses. It replays network failures, tests offline and bilingual multiplayer sessions, and builds and checks the packages. Pull requests must be up to date with `main` and pass `verify` before merging. Only new verified release tags trigger publication. Operators [update their own sites](docs/en/RELEASING.md) separately.
 
 ## License
 
