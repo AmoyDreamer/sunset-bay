@@ -98,7 +98,7 @@ The drill uses an in-memory GitHub substitute and temporary files. It simulates 
 
 `npm run release:publish -- "$RECEIPT"` runs the offline drill by default. Live publication requires the exact private repository, its existing annotated tag object ID and the same commit on remote main. Fetch current refs and verify the tag, version and permissions first. Pushing main or a tag can trigger the ordinary workflow and use compute. Coordinate a single publisher and confirm the hosted release has stopped before using this path. If the tag is missing or a required check is blocked, retain the candidate and follow repository policy. These tools never create or move refs.
 
-For an authorized operation only, use a dedicated repository-scoped `BAY_RELEASE_TOKEN` with Contents write permission. Set `REPO` to the exact owner/repository and `TAG_OBJECT` to the reviewed annotated tag object ID. The only command that can write a remote release is `npm run release:publish -- "$RECEIPT" --apply "$REPO" "$TAG_OBJECT"`. Use `npm run release:verify -- "$RECEIPT" --remote "$REPO" "$TAG_OBJECT"` for read-only reconciliation. Keep tokens out of Docker, source, shell arguments and logs.
+For an authorized operation only, use a dedicated repository-scoped `BAY_RELEASE_TOKEN` with Contents write permission. Set `REPO` to the exact owner/repository and `TAG_OBJECT` to the reviewed annotated tag object ID. The only command that writes a release on this private path is `npm run release:publish -- "$RECEIPT" --apply "$REPO" "$TAG_OBJECT"`. Use `npm run release:verify -- "$RECEIPT" --remote "$REPO" "$TAG_OBJECT"` for read-only reconciliation. Keep tokens out of Docker, source, shell arguments and logs.
 
 If a response is lost, inspect the [release and drafts](https://docs.github.com/en/rest/releases/releases) first. Reuse the original receipt. A matching draft resumes missing uploads only. The tool downloads and compares the bytes before and after publication. An identical published release causes no writes. Foreign drafts, incomplete assets, duplicates and changed tags stop the operation. Never delete a tag or replace a published file to recover. If a process dies, remove only the empty `bay-publish.lock` directory under the common Git directory after confirming no publisher is active. The lock covers this checkout and its linked worktrees only.
 
@@ -106,7 +106,9 @@ If a response is lost, inspect the [release and drafts](https://docs.github.com/
 
 Review source, archives, assets and licenses in the [pre-publication review](OPEN_SOURCE.md). The Worker package built from this branch includes [standalone self-test instructions](WORKER.md), a check script and an in-memory database adapter. The packager compares every ZIP entry with its source file and runs the self-tests in separate temporary directories. Published attachments stay unchanged.
 
-1. For the first open-source release, keep the prepared `1.0.0` in the package and lockfile. For later releases, run `npm version patch --no-git-tag-version` or choose the appropriate increment. Before the final verification, update both READMEs, mark the [changelog](../../CHANGELOG.md) entry with the release date and check version numbers and download filenames in both languages. Follow the [translation workflow](../../CONTRIBUTING.md#maintain-bilingual-documentation) to refresh review records before running CI.
+Before pushing a release tag, confirm **Enable release immutability** under **Settings → General → Releases** for this repository. Keep branch and tag protections active. Stop if you cannot confirm this setting. The workflow has no administrator token to check it ahead of time. [GitHub locks the tag and attachments at publication](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). Include every file in the draft. Publish any software correction under a new version.
+
+1. For the next release, run `npm version patch --no-git-tag-version` or choose the appropriate increment. Before final verification, update both READMEs, date the [changelog](../../CHANGELOG.md) entry and check version numbers and filenames in both languages. Follow the [translation workflow](../../CONTRIBUTING.md#maintain-bilingual-documentation) to refresh review records before running CI.
 2. Follow the [protected branch workflow](DEVELOPMENT.md#public-maintenance) once public. Merge verified changes and run `git pull --ff-only` on clean main. Match `git log -1` to the commit verified by Actions or the local release receipt for your chosen route. Tags must exactly match the package version in `vMAJOR.MINOR.PATCH` format.
 3. Read the release version from `package.json`. Use this number for tags and archives. Check tagger identity and check the remote with `git ls-remote --tags origin` to confirm the tag is unused. Push a new annotated tag only after separate release authorization. Recheck remote `main` and audit the tag before pushing. Keep the tip stable through publication. If it moves, stop and review again. Never move an existing tag.
 
@@ -121,10 +123,34 @@ npm run check:history -- --all-refs
 git push --no-follow-tags origin "refs/tags/$tag"
 ```
 
-4. `verify` repeats all checks with read-only permissions. Main, PR and tag builds run six-player impaired-network tests, check host migration and co-op endings, verify bilingual LAN rooms and test stutter recovery and departures with the bundled Worker and an in-memory database. Only new tag pushes pass four verified files to the release job. Intermediate artifacts last 1 day. Release attachments are independent of this limit. `release` downloads only that build’s artifacts. It compares the manifest hash sent separately by verification, then checks three fixed filenames. It rereads the remote tag object and checks the current tip of `main`. A missing or changed ref stops publication. On success a temporary repository token creates the release. This job can write repository contents and runs no project scripts. No personal token is needed.
-5. Confirm all four files under Releases, download, verify and open the game offline. After temporary network errors check for an existing release or draft before rerunning. Fix shipped code with a new patch and tag while preserving old tags.
+4. The read-only `verify` job repeats the full suite, including six-player network tests, host migration, co-op endings, bilingual LAN rooms and Worker recovery. Only new tags pass the four tested files to `release`. Intermediate artifacts expire after 1 day. Published downloads remain available.
+5. Only `release` has `contents: write`. It uses a temporary token without checking out source or running project scripts. It checks the independently supplied manifest digest, the three package hashes, remote `main` and the annotated tag. It creates a draft tied to this run and checks the bot identity, draft ID and each attachment’s name, upload state, size and digest. It publishes by ID only when all four files match.
+6. The read-only `verify-release` job checks the tag and GitHub’s signed release attestation. It downloads all four files, verifies each against the attestation and checks the manifest digest and package hashes. Also confirm anonymous downloads and open the game offline.
 
-With Bash, cmp and sha256sum, `npm test -- tests/integration/release-workflow.test.ts` rehearses publication with sample attachments and local stand-ins for remote commands without contacting GitHub. It tests changes to `main` and the tag, corrupted files and simultaneous manifest replacement. Verify actual permissions and downloads separately during release.
+### Verify an immutable release
+
+The original `v1.0.0` predates this protection and has no release attestation. Keep it intact. Use the checksums and an independent rebuild for that version.
+
+For a later immutable release, download all four files into an empty directory. Set `tag` to the full tag including the leading `v`. In that directory, use a current [GitHub CLI](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity) signed in to GitHub.
+
+```sh
+set -eu
+: "${tag:?}"
+version=${tag#v}
+gh release verify "$tag" --repo AmoyDreamer/sunset-bay
+for file in SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip" SHA256SUMS; do
+  gh release verify-asset "$tag" "$file" --repo AmoyDreamer/sunset-bay
+done
+```
+
+The attestation binds the tag, commit and uploaded files. An independent rebuild checks whether the source produces those bytes. Compare the contents of GitHub’s generated source ZIP and tarball separately with the tagged Git tree.
+
+### Recover an interrupted release
+
+- After a timeout, check both published releases and drafts before retrying. If the original run left a matching draft, rerun its failed job to upload only missing files. Stop on conflicting records, changed refs or mismatched files. Never replace an upload or recreate the tag.
+- A matching immutable release needs no writes. Publication may have succeeded even if verification failed. If the attestation is delayed beyond the built-in retries, rerun only `verify-release`. Investigate persistent failures before recommending the download.
+
+Run `npm test -- tests/integration/release-workflow.test.ts` to rehearse publication, recovery and verification with local fixtures. The tests simulate GitHub responses. Confirm real permissions and signatures during the next authorized release.
 
 ## Online service and rollback
 

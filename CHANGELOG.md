@@ -2,6 +2,10 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Future releases will lock the tag and all four downloads at publication. See [how to verify the signed release and your files](docs/en/RELEASING.md#verify-an-immutable-release). The original `v1.0.0` downloads remain unchanged.
+
 ## 1.0.0 · 2027-01-01
 
 This is the first open-source release of Sunset Bay. [Open the release page](https://github.com/AmoyDreamer/sunset-bay/releases/tag/v1.0.0) and choose the file for your game.

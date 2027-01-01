@@ -126,17 +126,113 @@ jobs:
           [[ "$VERIFIED_COMMIT" =~ ^[a-f0-9]{40}$ ]] || exit 1
           [[ "$VERIFIED_TAG" =~ ^[a-f0-9]{40}$ && "$VERIFIED_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
           printf '%s  SHA256SUMS\n' "$VERIFIED_MANIFEST" | sha256sum -c -
-          # Compare the three expected local files. Never interpret paths from a supplied manifest.
-          sha256sum SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip" | cmp - SHA256SUMS
-          # Recheck both refs without checking out code in the write-enabled job.
-          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          [[ "$main" == "$VERIFIED_COMMIT" ]] || exit 1
-          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.sha')
-          [[ "$current" == "$VERIFIED_TAG" ]] || exit 1
-          notes=$(printf '%s\n\n%s' \
+          files=(SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip")
+          sha256sum "${files[@]}" | cmp - SHA256SUMS
+          files+=(SHA256SUMS)
+
+          repo="repos/$GITHUB_REPOSITORY"
+          check_refs() {
+            local main current
+            main=$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')
+            current=$(gh api "$repo/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.sha')
+            [[ "$main" == "$VERIFIED_COMMIT" && "$current" == "$VERIFIED_TAG" ]] || exit 1
+          }
+          notes=$(printf '%s\n\n%s\n\n%s' \
             "Download SunsetBay.html for solo play or sunset-bay-$version.zip for LAN multiplayer. Use the Worker archive to self-host. Verify downloads with SHA256SUMS. [Changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)" \
-            "[简体中文](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.zh-CN.md)")
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$GITHUB_REF_NAME" \
-            --notes "$notes" \
-            SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip" SHA256SUMS
+            "[简体中文](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.zh-CN.md)" \
+            "<!-- run:$GITHUB_RUN_ID tag:$VERIFIED_TAG manifest:$VERIFIED_MANIFEST -->")
+
+          # A tag lookup alone can miss drafts. Emit only validated IDs and local filenames.
+          inspect() {
+            gh api "$repo/releases?per_page=100" --paginate --slurp | node -e '
+              const fs = require("node:fs");
+              const { createHash } = require("node:crypto");
+              const [notes, ...files] = process.argv.slice(1);
+              const tag = process.env.GITHUB_REF_NAME;
+              const pages = JSON.parse(fs.readFileSync(0, "utf8"));
+              if (!pages.length || !pages.every(Array.isArray)) throw Error("Incomplete release listing");
+              const matches = pages.flat().filter(r => r.tag_name === tag);
+              if (!matches.length) console.log("new");
+              else {
+                const [r] = matches;
+                if (matches.length !== 1 || !Number.isSafeInteger(r.id) || r.id <= 0 || r.name !== tag ||
+                    r.author.login !== "github-actions[bot]" || r.prerelease !== false ||
+                    r.body.replace(/\r\n/g, "\n") !== notes || typeof r.draft !== "boolean")
+                  throw Error("Conflicting release or draft. Inspect before retrying.");
+                const missing = new Set(files);
+                for (const a of r.assets) {
+                  if (!missing.delete(a.name) || a.state !== "uploaded" || a.size !== fs.statSync(a.name).size ||
+                      a.digest !== "sha256:" + createHash("sha256").update(fs.readFileSync(a.name)).digest("hex"))
+                    throw Error("Unexpected or damaged attachment. Never overwrite.");
+                }
+                if (!r.draft && (r.immutable !== true || missing.size))
+                  throw Error("Published release is incomplete or mutable. Stop and review.");
+                console.log([r.draft ? "draft" : "published", r.id, ...missing].join(" "));
+              }
+            ' "$notes" "${files[@]}"
+          }
+
+          check_refs
+          state=$(inspect)
+          if [[ "$state" == new ]]; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$GITHUB_REF_NAME" --notes "$notes" --draft
+            state=$(inspect)
+          fi
+          read -r -a fields <<< "$state"
+          phase=${fields[0]}
+          id=${fields[1]:-}
+          if [[ "$phase" == published ]]; then
+            echo "Already published. Continue with read-only verification."
+            exit 0
+          fi
+          [[ "$phase" == draft && "$id" =~ ^[0-9]+$ ]] || exit 1
+          if (( ${#fields[@]} > 2 )); then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${fields[@]:2}"
+          fi
+          state=$(inspect)
+          [[ "$state" == "draft $id" ]] || exit 1
+          check_refs
+          gh api "$repo/releases/$id" --method PATCH -F draft=false --silent
+          state=$(inspect)
+          [[ "$state" == "published $id" ]] || exit 1
+
+  verify-release:
+    needs: [verify, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Verify the signed release and all four public downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_TAG: ${{ needs.verify.outputs.tag_object }}
+          VERIFIED_MANIFEST: ${{ needs.verify.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$VERIFIED_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')
+          [[ "$VERIFIED_TAG" =~ ^[a-f0-9]{40}$ && "$current" == "$VERIFIED_TAG" ]] || exit 1
+          locked=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.immutable')
+          [[ "$locked" == true ]] || exit 1
+          version="${tag#v}"
+          files=(SunsetBay.html "sunset-bay-$version.zip" "sunset-bay-worker-$version.zip")
+          # Attestations can lag publication. Only read operations are retried.
+          verify_signed() {
+            local delay
+            for delay in 0 5 15 30; do
+              if (( delay )); then sleep "$delay"; fi
+              if gh release "$@" --repo "$GITHUB_REPOSITORY"; then return 0; fi
+            done
+            return 1
+          }
+          verify_signed verify "$tag"
+          for file in "${files[@]}" SHA256SUMS; do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --output "$file"
+            verify_signed verify-asset "$tag" "$file"
+          done
+          printf '%s  SHA256SUMS\n' "$VERIFIED_MANIFEST" | sha256sum -c -
+          sha256sum "${files[@]}" | cmp - SHA256SUMS
