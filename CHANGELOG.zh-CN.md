@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
+## 尚未发布
+
+- 今后的发行版将在发布时锁定标签和四个下载文件。请参阅[如何核验发行签名证明和下载文件](docs/zh-CN/RELEASING.md#核验不可变发行版)。`v1.0.0` 的原始下载文件保持不变。
+
 ## 1.0.0 · 2027-01-01
 
 这是《落日湾》的首个开源正式版。[前往发行页](https://github.com/AmoyDreamer/sunset-bay/releases/tag/v1.0.0)，按游玩方式选择文件。
